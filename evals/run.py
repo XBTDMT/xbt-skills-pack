@@ -226,14 +226,18 @@ class Suite:
 
     def mcp_config(self, case_dir):
         """The suite's own MCP servers for one case, as `--mcp-config` reads them (`{"mcpServers": {...}}`), with
-        `{case}` the case's folder and `{suite}` the suite's in every string; None for a suite that declares none. A
+        `{case}` the case's folder and `{suite}` the suite's in every string, written with forward slashes like the
+        template around them (`as_posix()`: a backslash beside a template's `/` made a mixed path on Windows, and
+        Windows reads forward slashes too); None for a suite that declares none. A
         suite's servers are the only ones a session gets (`--strict-mcp-config` drops every other), and the sealed
         check accepts exactly these names, connected."""
         if not self.mcp_servers:
             return None
+        def posix(path):   # the path's own flavour decides, so a Windows path reads the same on every Python
+            return path.as_posix() if hasattr(path, "as_posix") else Path(path).as_posix()
         def expand(v):
             if isinstance(v, str):
-                return v.replace("{case}", str(case_dir)).replace("{suite}", str(self.root))
+                return v.replace("{case}", posix(case_dir)).replace("{suite}", posix(self.root))
             if isinstance(v, list):
                 return [expand(x) for x in v]
             if isinstance(v, dict):

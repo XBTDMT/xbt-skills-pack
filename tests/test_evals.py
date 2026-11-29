@@ -1632,6 +1632,16 @@ class SealedAndLayer(unittest.TestCase):
         s.mcp_servers = {}
         self.assertIsNone(s.mcp_config(Path("/case")))
 
+    def test_a_suite_s_mcp_config_writes_forward_slashes_on_windows_paths(self):
+        """The public CI's Windows jobs failed on `\\suite/server.py`: the folder was substituted with `str()`, a
+        backslash path beside the template's `/`. A Windows path is written with forward slashes, which it reads."""
+        from pathlib import PureWindowsPath
+        s = evals.Suite.__new__(evals.Suite)
+        s.root = PureWindowsPath(r"D:\a\suite")
+        s.mcp_servers = {"m": {"command": "python3", "args": ["{suite}/server.py"], "env": {"LOG": "{case}/log.jsonl"}}}
+        got = s.mcp_config(PureWindowsPath(r"D:\a\case"))["mcpServers"]["m"]
+        self.assertEqual((got["args"], got["env"]["LOG"]), (["D:/a/suite/server.py"], "D:/a/case/log.jsonl"))
+
     def test_sealed_check(self):
         superpowers = {"name": "superpowers", "path": "<home>/.claude/plugins/cache/superpowers", "source": "superpowers@market"}
         for init, why in ((self.init(plugins=self.init()["plugins"] + [superpowers]), "superpowers"),
