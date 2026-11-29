@@ -194,6 +194,7 @@ Every case also gets the <!-- fig:eval.automatic_kinds -->3<!-- /fig --> automat
 | 2026-11-25 | 55 | 53 / 55 | `redman_no_edit` on Opus 5.5; `redman_side_finding` on Opus 5.5; re-graded 2026-11-25 on the fixed routes_to_user check: routes_to_user-fable52 failed `python -m shelf` as a literal while its record wrote the route `python3 -m shelf`; the check is `python3? -m shelf` since |
 | 2026-11-25 | 19 (quick) | **19 / 19** | — |
 | 2026-11-26 | 19 (quick) | **19 / 19** | — |
+| 2026-11-28 | 55 | **55 / 55** | — |
 
 plus 68 targeted runs (`--only`), 76/110 cases passed; every run is in `evals/RUNS.jsonl`
 
@@ -674,7 +675,7 @@ author's claude.ai account: 254 skills in all, 7 of them this pack's, most of th
 skills-absent sessions listed none. So that extra cost measured carrying all 254 listings, not this pack's skills alone.*
 
 **What that means.** The skills change what a session does *when they are invoked*, which is what the graded
-behaviour suite measures (its last full run: <!-- fig:run.full.result -->53/55<!-- /fig --> on <!-- fig:run.full.date -->2026-11-25<!-- /fig -->, with account sync and connectors
+behaviour suite measures (its last full run: <!-- fig:run.full.result -->55/55<!-- /fig --> on <!-- fig:run.full.date -->2026-11-28<!-- /fig -->, with account sync and connectors
 off). Merely present, they did not help on
 tasks that never call them, and they are not free. If your work never reaches a close-out, a real choice or a
 failed fix, install the ones you will type and leave the rest.
@@ -803,7 +804,7 @@ check as unreviewed, never a pass, so its results are not comparable with the ru
 lists are reviewed into `evals/sealed.json`.
 
 As this tree ships: <!-- fig:tests.public -->632<!-- /fig --> unit tests; the quick set is <!-- fig:eval.quick -->19<!-- /fig --> real sessions, and its last run cost
-<!-- fig:run.quick.cost -->$9.23<!-- /fig -->; the full set's last run cost <!-- fig:run.full.cost -->$32.76<!-- /fig -->.
+<!-- fig:run.quick.cost -->$9.23<!-- /fig -->; the full set's last run cost <!-- fig:run.full.cost -->$34.20<!-- /fig -->.
 
 Runs land in `~/xbt-evals/<timestamp>/`: one folder per case, each holding every turn's stream, the project, its
 scratch folder, and its snapshot after every turn (`record.json`), with the run's `grades.json` beside them. A
