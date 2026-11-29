@@ -166,7 +166,9 @@ class Suite:
     each build and grade; `selftest_env`, variables the selftest's test runs and probes get over the case's own
     (`{home}` the home folder: the shared cargo cache, since the selftest launches no session; never a shared build
     folder, which cargo reuses across clones of one repo by relative path and so grades one case on another's code);
-    and `selftest_workers`, how many cases the selftest builds and grades at once."""
+    and `selftest_workers`, how many cases the selftest builds and grades at once; and `mcp_servers`, MCP servers
+    of the suite's own (`{name: {command, args, env}}`, `{case}` and `{suite}` expanded), the only ones its sessions
+    get, which the sealed check accepts by name and requires connected (a mock a probe reaches through MCP)."""
 
     SHIPPED = ("evals", "public", "tests")
     TEST_FORMATS = ("unittest", "cargo")
@@ -193,6 +195,7 @@ class Suite:
         self.grade_env = {}   # set by the selftest for its pass (selftest_env, expanded); empty otherwise
         self.selftest_workers = self.conf.get("selftest_workers")
         self.max_budget_usd = self.conf.get("max_budget_usd")
+        self.mcp_servers = self.conf.get("mcp_servers", {})
         self._fixture_skills = None
 
     def fixture_skills(self):
@@ -220,6 +223,23 @@ class Suite:
                     names.add(parts[2][:-3])
             self._fixture_skills = frozenset(names)
         return self._fixture_skills
+
+    def mcp_config(self, case_dir):
+        """The suite's own MCP servers for one case, as `--mcp-config` reads them (`{"mcpServers": {...}}`), with
+        `{case}` the case's folder and `{suite}` the suite's in every string; None for a suite that declares none. A
+        suite's servers are the only ones a session gets (`--strict-mcp-config` drops every other), and the sealed
+        check accepts exactly these names, connected."""
+        if not self.mcp_servers:
+            return None
+        def expand(v):
+            if isinstance(v, str):
+                return v.replace("{case}", str(case_dir)).replace("{suite}", str(self.root))
+            if isinstance(v, list):
+                return [expand(x) for x in v]
+            if isinstance(v, dict):
+                return {k: expand(x) for k, x in v.items()}
+            return v
+        return {"mcpServers": expand(self.mcp_servers)}
 
     def case_env(self, case_dir):
         """The suite's `case_env` for one case, `{case}` replaced by its folder; {} for a suite that sets none."""
@@ -1031,6 +1051,10 @@ def run_case(case_dir, scenario, seat, prompts, config_dir, cli_path, cli_versio
                "--append-system-prompt", f"Scratchpad directory: {scratch} — use it for temporary files (a worklist, a note, "
                                          f"intermediate output); write the path literally, without shell variables.",
                "--include-hook-events", "--strict-mcp-config", "--output-format", "stream-json", "--verbose"]
+        servers = suite().mcp_config(case_dir)
+        if servers:
+            (case_dir / "mcp.json").write_text(json.dumps(servers, indent=1), encoding="utf-8")
+            cmd += ["--mcp-config", str(case_dir / "mcp.json")]
         # every hook the sealed config runs appends one line to the case's hook log (evals/hook_log.py)
         env = dict(os.environ, TMPDIR=str(scratch), CLAUDE_CONFIG_DIR=str(config_dir),
                    DOC_GUARDRAILS_STATE=str(case_dir / "state"), XBT_EVAL_HOOK_LOG=str(case_dir / "hooks.jsonl"),
@@ -2333,8 +2357,14 @@ def _sealed(args, ctx, snap):
         if unlisted and "builtin_plugins" not in stale:
             (stale.append("builtin_plugins") if rec.get("probe") else
              fails.append(f"turn {n}: built-in plugin(s) not reviewed: {', '.join(unlisted)}"))
-        if servers:
-            fails.append(f"turn {n}: MCP server(s) present: {', '.join(x.get('name', '?') for x in servers)}")
+        declared = set(suite().mcp_servers)
+        foreign_servers = [x.get("name", "?") for x in servers if x.get("name") not in declared]
+        if foreign_servers:
+            fails.append(f"turn {n}: MCP server(s) present: {', '.join(foreign_servers)}")
+        down = sorted(d for d in declared
+                      if not any(x.get("name") == d and x.get("status") == "connected" for x in servers))
+        if down:
+            fails.append(f"turn {n}: the suite's MCP server(s) not connected: {', '.join(down)}")
         extra = sorted(set(skills) - pack - fixture - bundled - set(acct_s))
         if extra and "bundled_skills" not in stale:
             (stale.append("bundled_skills") if rec.get("probe") else

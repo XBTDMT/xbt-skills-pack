@@ -248,7 +248,9 @@ def build_known(scenario, known, root, prompts):
     layer = known["layer"] if isinstance(known.get("layer"), str) else seat_layer(seat, known.get("layer"))
     quiet_turns = set(known.get("omit_loader_log") or [])
     init = {"type": "system", "subtype": "init", "session_id": "known", "claude_code_version": m["cli_version"],
-            "model": seat, "mcp_servers": [],
+            "model": seat,
+            # a suite's own MCP servers come up connected in a real session, as the sealed check requires
+            "mcp_servers": [{"name": s, "status": "connected", "source": "dynamic"} for s in sorted(run.suite().mcp_servers)],
             "skills": list(m["skills"]) + list(m["bundled_skills"]) + list(scenario.get("fixture_skills") or [])
                       + sorted(run.suite().fixture_skills()),   # what a real init lists from a git fixture
             "plugins": [{"name": src.split("@")[0], "path": "builtin", "source": src} for src in m["builtin_plugins"]]}

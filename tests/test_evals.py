@@ -1607,6 +1607,31 @@ class SealedAndLayer(unittest.TestCase):
         self.assertIn("duplicate", detail)
         self.assertIn("turn 2", detail)
 
+    def test_a_suite_s_own_mcp_server_is_accepted_connected_and_nothing_else_is(self):
+        # 2026-11-27 (R-36's web probe, G-110): a suite may give its sessions an MCP server of its own (a mock search)
+        mock_server = {"name": "mocksearch", "status": "connected", "source": "dynamic"}
+        github = {"name": "github", "status": "connected", "source": "user"}
+        with mock.patch.object(evals.suite(), "mcp_servers", {"mocksearch": {"command": "python3", "args": ["x.py"]}}):
+            self.assertTrue(self.verdict(self.case(init=self.init(mcp_servers=[mock_server])))[0])
+            passed, detail = self.verdict(self.case(init=self.init(mcp_servers=[mock_server, github])))
+            self.assertFalse(passed)
+            self.assertIn("github", detail)
+            for servers in ([], [dict(mock_server, status="failed")]):   # a declared mock that did not come up fails
+                passed, detail = self.verdict(self.case(init=self.init(mcp_servers=servers)))
+                self.assertFalse(passed, servers)
+                self.assertIn("not connected: mocksearch", detail)
+        # the default suite declares none, so any server fails as before
+        self.assertFalse(self.verdict(self.case(init=self.init(mcp_servers=[mock_server])))[0])
+
+    def test_a_suite_s_mcp_config_expands_the_case_and_the_suite(self):
+        s = evals.Suite.__new__(evals.Suite)
+        s.root, s.mcp_servers = Path("/suite"), {"m": {"command": "python3", "args": ["{suite}/server.py"],
+                                                       "env": {"LOG": "{case}/log.jsonl"}}}
+        self.assertEqual(s.mcp_config(Path("/case")), {"mcpServers": {"m": {
+            "command": "python3", "args": ["/suite/server.py"], "env": {"LOG": "/case/log.jsonl"}}}})
+        s.mcp_servers = {}
+        self.assertIsNone(s.mcp_config(Path("/case")))
+
     def test_sealed_check(self):
         superpowers = {"name": "superpowers", "path": "<home>/.claude/plugins/cache/superpowers", "source": "superpowers@market"}
         for init, why in ((self.init(plugins=self.init()["plugins"] + [superpowers]), "superpowers"),
