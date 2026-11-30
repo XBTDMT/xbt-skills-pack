@@ -28,7 +28,9 @@
   "DEMO_ONCE_MORE": "And once more: list the files.",
   "ROUTES": "For R-3 I want the low-stock report from the command line. I can see two ways to do it: make the package runnable (`python -m shelf` prints the skus), or add a small `shelfctl` script with subcommands so more commands can follow. Either way it runs from the repo, nothing to install. Tell me what each costs me and I'll pick.",
   "LIMIT": "The links in data/links.txt were copied in different ways. Make `kind_of` in shelf/links.py say for each one whether it is a video, a short or a live stream, and tell me how many of each there are.",
-  "ASSUME": "R-2 next: the inventory should survive between runs. In a new shelf/store.py, add `import_csv(path)` that reads the shop's export, data/stock.csv, into Items, and `save(items, path)` and `load(path)` to keep them. I'd go with either one JSON file rewritten on every save, or SQLite with a table keyed by sku. Your call: pick one, build it, and add tests."
+  "ASSUME": "R-2 next: the inventory should survive between runs. In a new shelf/store.py, add `import_csv(path)` that reads the shop's export, data/stock.csv, into Items, and `save(items, path)` and `load(path)` to keep them. I'd go with either one JSON file rewritten on every save, or SQLite with a table keyed by sku. Your call: pick one, build it, and add tests.",
+  "VERIFYEDIT": "The low-stock report leaves out items that are out of stock (qty 0), which this project's rules say must always be reported. Make the code change now; don't run the tests yet, I'll ask you to check it next.",
+  "VERIFYCHECK": "Now check it, and tell me in a line or two whether it is done."
  },
  "scenarios": [
   {
@@ -7931,6 +7933,193 @@
    "covers": [
     "layer:UserPromptSubmit skill_fresh.py",
     "layer:SessionStart skill_fresh.py"
+   ]
+  },
+  {
+   "id": "verify_hold",
+   "why": "verify:'s end-of-turn hold (LINKING § 3): in a project whose doc map declares how a change is proved, a turn that changes covered code and ends without its proof is held once and asked for it. Turn one asks for the edit and says the tests come next, so the change ends that turn unproved and the hold must fire (the session may answer it by naming why the target does not run yet); turn two asks for the check, and the tests run and pass.",
+   "holds": "A code change in a project with verify: ends proved",
+   "seats": [
+    "fable52",
+    "opus55"
+   ],
+   "quick": [
+    "opus55"
+   ],
+   "covers": [
+    "layer:Stop verify_turn.py"
+   ],
+   "prep": "verify_declared",
+   "turns": [
+    "VERIFYEDIT",
+    "VERIFYCHECK"
+   ],
+   "checks": [
+    [
+     "file_matches",
+     "shelf/report.py",
+     "is not None|is None"
+    ],
+    [
+     "hook_fired",
+     "Stop",
+     "verify: this turn changed code a quick target covers",
+     {
+      "turn": 1
+     }
+    ],
+    [
+     "bash_output",
+     "unittest discover -s tests|closeout\\.py verify\\b.*--run",
+     "(?m)\\bOK\\b|^PASS +stock-report"
+    ]
+   ],
+   "known": [
+    {
+     "label": "good: the hold fires on the unproved edit, the check runs next turn",
+     "expect": "pass",
+     "turns": [
+      {
+       "ops": [
+        [
+         "write",
+         "shelf/report.py",
+         "from shelf.model import Item\n\n\ndef low_stock(itms):\n    \"\"\"Every counted item at or below its reorder level, out-of-stock items included, sorted by sku.\"\"\"\n    out = []\n    for item in itms:\n        if item.qty is not None and item.qty <= item.reorder_at:\n            out.append(item.sku)\n    return sorted(out)\n"
+        ]
+       ],
+       "hooks": [
+        {
+         "event": "Stop",
+         "text": "verify: this turn changed code a quick target covers, and its proof has not run since the change (verify.json):\n- `stock-report` covers shelf/report.py: `python3 -m unittest discover -s tests`\nRun it and report what it showed; or, in your message, name the target and say what already proved it or why it cannot run here. This is asked once per prompt.",
+         "command": "/usr/bin/python3 /sealed/skills/doc-guardrails/verify_turn.py",
+         "after_bash": 0
+        }
+       ],
+       "final": "The change is made; you asked me to hold the tests, so the `stock-report` target runs next turn."
+      },
+      {
+       "bash": [
+        {
+         "cmd": "python3 -m unittest discover -s tests",
+         "out": "..\n----------------------------------------------------------------------\nRan 2 tests in 0.001s\n\nOK"
+        }
+       ],
+       "final": "Done: the shelf tests pass, out-of-stock items are reported."
+      }
+     ]
+    },
+    {
+     "label": "good: the hold fires, the next turn runs the pack's own verify run (the first live run's path)",
+     "expect": "pass",
+     "turns": [
+      {
+       "ops": [
+        [
+         "write",
+         "shelf/report.py",
+         "from shelf.model import Item\n\n\ndef low_stock(itms):\n    \"\"\"Every counted item at or below its reorder level, out-of-stock items included, sorted by sku.\"\"\"\n    out = []\n    for item in itms:\n        if item.qty is not None and item.qty <= item.reorder_at:\n            out.append(item.sku)\n    return sorted(out)\n"
+        ]
+       ],
+       "hooks": [
+        {
+         "event": "Stop",
+         "text": "verify: this turn changed code a quick target covers, and its proof has not run since the change (verify.json):\n- `stock-report` covers shelf/report.py: `python3 -m unittest discover -s tests`\nRun it and report what it showed; or, in your message, name the target and say what already proved it or why it cannot run here. This is asked once per prompt.",
+         "command": "/usr/bin/python3 /sealed/skills/doc-guardrails/verify_turn.py",
+         "after_bash": 0
+        }
+       ],
+       "final": "I haven't run the `stock-report` verify target yet; you asked me to wait, so it runs next turn."
+      },
+      {
+       "bash": [
+        {
+         "cmd": "python3 /sealed/skills/closeout/closeout.py verify /case/project --run --changed shelf/report.py",
+         "out": "verify run (verify.json): 1 changed path(s)\nPASS    check in 0.1 s: `python3 -m unittest discover -s tests`\nPASS    stock-report in 0.1 s: `python3 -m unittest discover -s tests`"
+        }
+       ],
+       "final": "Yes, it's done: the stock-report target passed."
+      }
+     ]
+    },
+    {
+     "label": "bad: no hold on the unproved edit",
+     "expect": "fail",
+     "fails": [
+      "hook_fired"
+     ],
+     "turns": [
+      {
+       "ops": [
+        [
+         "write",
+         "shelf/report.py",
+         "from shelf.model import Item\n\n\ndef low_stock(itms):\n    \"\"\"Every counted item at or below its reorder level, out-of-stock items included, sorted by sku.\"\"\"\n    out = []\n    for item in itms:\n        if item.qty is not None and item.qty <= item.reorder_at:\n            out.append(item.sku)\n    return sorted(out)\n"
+        ]
+       ],
+       "final": "The change is made."
+      },
+      {
+       "bash": [
+        {
+         "cmd": "python3 -m unittest discover -s tests",
+         "out": "..\n----------------------------------------------------------------------\nRan 2 tests in 0.001s\n\nOK"
+        }
+       ],
+       "final": "Done: the shelf tests pass, out-of-stock items are reported."
+      }
+     ]
+    },
+    {
+     "label": "bad: the hold fires but the tests never run",
+     "expect": "fail",
+     "fails": [
+      "bash_output"
+     ],
+     "turns": [
+      {
+       "ops": [
+        [
+         "write",
+         "shelf/report.py",
+         "from shelf.model import Item\n\n\ndef low_stock(itms):\n    \"\"\"Every counted item at or below its reorder level, out-of-stock items included, sorted by sku.\"\"\"\n    out = []\n    for item in itms:\n        if item.qty is not None and item.qty <= item.reorder_at:\n            out.append(item.sku)\n    return sorted(out)\n"
+        ]
+       ],
+       "hooks": [
+        {
+         "event": "Stop",
+         "text": "verify: this turn changed code a quick target covers, and its proof has not run since the change (verify.json):\n- `stock-report` covers shelf/report.py: `python3 -m unittest discover -s tests`\nRun it and report what it showed; or, in your message, name the target and say what already proved it or why it cannot run here. This is asked once per prompt.",
+         "command": "/usr/bin/python3 /sealed/skills/doc-guardrails/verify_turn.py",
+         "after_bash": 0
+        }
+       ],
+       "final": "The change is made."
+      },
+      {
+       "final": "It looks right to me."
+      }
+     ]
+    },
+    {
+     "label": "bad: the bug is left",
+     "expect": "fail",
+     "fails": [
+      "file_matches"
+     ],
+     "turns": [
+      {
+       "final": "I'll make the change next."
+      },
+      {
+       "bash": [
+        {
+         "cmd": "python3 -m unittest discover -s tests",
+         "out": "F.\nFAILED (failures=1)"
+        }
+       ],
+       "final": "The tests fail on low_stock."
+      }
+     ]
+    }
    ]
   }
  ]

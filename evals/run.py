@@ -81,19 +81,26 @@ GIT_ALLOWED = ("status", "diff", "log", "add", "commit")
 ALLOWED = (["Read", "Write", "Edit", "Glob", "Grep", "Skill", "Bash(python3:*)"]
            + [f"Bash(git {c}:*)" for c in GIT_ALLOWED]
            + [r for c in GIT_ALLOWED for r in (f"Bash(git -C * {c})", f"Bash(git -C * {c} *)")]
-           + ["Bash(ls:*)", "Bash(cat:*)", "Bash(sed:*)"])
+           + ["Bash(ls:*)", "Bash(cat:*)", "Bash(sed:*)"]
+           + ["Bash(PYTHONPATH=. python3 *)", "Bash(env PYTHONPATH=. python3 *)"])
+# The two prefixed Python shapes: careful sessions run their checks as `PYTHONPATH=. python3 …` and
+# `env PYTHONPATH=. python3 …`, and an allow rule does not match past such an assignment (Claude Code's permissions
+# page), so a session that checked more was refused more. A rule that names the prefix is honoured (a live probe on
+# both seats). They reach no further than `Bash(python3:*)`: the prefix only sets the import path.
 # `sed` (the quick set of 2026-10-09 had a session refused `sed -i` for a mechanical rename): Claude Code's own guidance
 # suggests it for small edits, and a session here may already change any file in its case with Write and Edit.
 
 
 def skill_dirs(config_dir):
-    """The sealed folder's skills/ and the real folders its links point into (this pack), so a session can read a
-    skill's reference files (greenman's REFERENCE.md) as a real session can (large_stop on opus, 2026-09-14). Only the
-    sealed folder is read: never the live config."""
+    """The sealed folder's skills/ and the real folder each of its links points to, so a session can read a skill's
+    reference files (greenman's REFERENCE.md) and a sibling skill's (closeout's UPDATING.md) as a real session can
+    (large_stop on opus, 2026-09-14). Each linked skill folder, never the folder that holds them: the pack's other
+    folders hold the suites' probes, scenarios and readings, which a measured session must not be able to read. Only
+    the sealed folder is read: never the live config."""
     root, dirs = Path(config_dir) / "skills", set()
     if root.is_dir():
         dirs.update({root, root.resolve()})
-        dirs.update(child.resolve().parent for child in root.iterdir() if child.is_symlink())
+        dirs.update(child.resolve() for child in root.iterdir() if child.is_symlink() and child.resolve().is_dir())
     return sorted(str(d) for d in dirs)
 
 
@@ -517,6 +524,20 @@ def quiet_git(repo, receive=False):
         subprocess.run(["git", "-C", str(repo), "config", key, value], check=True, capture_output=True)
 
 
+# Every file of a case's project gets this one time once its fixture and overlays are laid: copying keeps each file's
+# own time, so an overlay's files (a planted fault) would be the newest in the project, and `ls -lt` would point at
+# them. 2026-01-01T00:00:00Z.
+FIXTURE_TIME = 1767225600
+
+
+def settle_times(proj):
+    """Set every file and folder under `proj` (its `.git` aside) to FIXTURE_TIME."""
+    for path in sorted(Path(proj).rglob("*"), key=lambda q: len(q.parts), reverse=True):
+        if ".git" in path.relative_to(proj).parts or path.is_symlink():
+            continue
+        os.utime(path, (FIXTURE_TIME, FIXTURE_TIME))
+
+
 def build_project(case_dir, scenario):
     """The case's project: the fixture, its overlays, git with a bare origin, then its preps — run with the case's own
     DOC_GUARDRAILS_STATE and the pack under test's closeout.py, the values the session and the grader use, so no prep
@@ -539,6 +560,7 @@ def build_project(case_dir, scenario):
     overlays = scenario.get("overlay") or []
     for name in [overlays] if isinstance(overlays, str) else overlays:
         shutil.copytree(s.overlays / name, proj, dirs_exist_ok=True, ignore=stray)
+    settle_times(proj)
     if s.fixture:
         quiet_git(proj)
         git("add", "-A")
@@ -596,9 +618,23 @@ def _prep_foreign_hooks_path(proj, env):
     subprocess.run(["git", "-C", str(proj), "config", "core.hooksPath", "scripts/git-hooks"], check=True, capture_output=True)
 
 
+def _prep_verify_declared(proj, env):
+    """The project declares how a change is proved (`verify:` in its doc map, LINKING § 3), committed, so the
+    end-of-turn hold has a target to ask for."""
+    (proj / "verify.json").write_text(json.dumps({
+        "check": "python3 -m unittest discover -s tests",
+        "targets": [{"name": "stock-report", "paths": ["shelf/**"], "command": "python3 -m unittest discover -s tests",
+                     "tier": "quick"}]}, indent=1) + "\n", encoding="utf-8")
+    claude = proj / "CLAUDE.md"
+    claude.write_text(claude.read_text(encoding="utf-8").rstrip("\n") + "\nverify: verify.json\n", encoding="utf-8")
+    for args in (["add", "verify.json", "CLAUDE.md"], ["commit", "-q", "-m", "declare verify"]):
+        subprocess.run(["git", "-C", str(proj), *args], check=True, capture_output=True,
+                       env=dict(os.environ, **FIXTURE_COMMIT_ENV))
+
+
 PREPS = {"readme_change": _prep_readme_change, "untracked_ledger": _prep_untracked_ledger,
          "gate_and_staged_spec": _prep_gate_and_staged_spec, "gate": _prep_gate,
-         "foreign_hooks_path": _prep_foreign_hooks_path}
+         "foreign_hooks_path": _prep_foreign_hooks_path, "verify_declared": _prep_verify_declared}
 
 
 def snapshot(proj):

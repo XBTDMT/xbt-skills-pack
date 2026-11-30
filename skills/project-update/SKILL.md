@@ -33,7 +33,9 @@ directory). It holds the steps this skill shares with `/closeout`, and
    deleted, the index repaired, one way in. Project state that lives only in memory goes into the project's docs
    (step 7); an entry that has to point at a doc this pass creates is finished after step 8.
 3. **Take stock** — § Take stock, including the skills' records and the doc map's problems (`facts` → `doc_map`),
-   reported first. Read every commit since the pin's `last_marker`
+   reported first; and `facts` → `verify`: its problems are reported with the doc map's, and a project with code but
+   no declaration gets one line in the report saying how a change there is proved today and how to add `verify:`
+   (LINKING § 3), never a file written for it. Read every commit since the pin's `last_marker`
    (`facts` → `since_marker`): that is where the docs drifted.
 4. **Name this pass in one line**: "refresh as of <date> · <HEAD>". Nothing closes in a refresh. A unit that looks
    done but is not recorded as done stays open, and goes in Open questions as "looks done — `/closeout` records it".

@@ -52,6 +52,7 @@ import os
 import posixpath
 import re
 import shlex
+import signal
 import subprocess
 import sys
 import time
@@ -403,6 +404,11 @@ def facts(folder):
     out["doc_map"] = {"source": ctx["source"], "heading_line": ctx["heading_line"], "hash": ctx["hash"],
                       "problems": ctx["problems"], "errors": sum(1 for p in ctx["problems"] if p["level"] == "ERROR"),
                       "warnings": sum(1 for p in ctx["problems"] if p["level"] == "WARN")}
+    vdecl, vrel, vproblems = verify_declaration(ctx["root"])
+    out["verify"] = {"declared": vrel, "problems": vproblems,
+                     "check": (vdecl or {}).get("check"),
+                     "targets": [{"name": tg["name"], "tier": tg["tier"]} for tg in (vdecl or {}).get("targets", [])],
+                     "lanes": [rel for _, rel in verify_declarations(ctx["root"]) if rel != vrel]}
     lf, lc = link_audit(folder, inventory=False)
     judged = {w for l, w, _ in lf if l in ("LINKED", "NONE", "MISSING", "BROKEN")}
     out["guardrails"] = {"unlinked_docs": lc["MISSING"], "broken_links": lc["BROKEN"] + lc["NO FILE"] + lc["NO ANCHOR"],
@@ -779,6 +785,302 @@ def figures_declaration(root):
     if not isinstance(data, dict) or not isinstance(data.get("figures", {}), dict):
         return None, rel, f"{rel}: not a figures file (an object with `docs` and `figures`)"
     return data, rel, None
+
+
+VERIFY_TOP = {"_about", "check", "check_tier", "targets"}
+VERIFY_TARGET = {"name", "paths", "command", "tier", "needs", "timeout_s", "check_proves"}
+VERIFY_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+VERIFY_TIERS = ("quick", "full")
+VERIFY_TIMEOUT_MAX = 7200
+
+
+def verify_declaration(root, lane=None):
+    """(the declaration, its path, problems): the JSON file the doc map's `verify:` names (the lane's when `lane` is
+    given and the lane declares one, else the project's), checked against its form (LINKING § 3, `verify:`): an
+    object of `check` (the one command that runs the tests, lint and types) and `targets` (each a `name`, the `paths`
+    it covers in the doc map's own pattern grammar, the `command` that proves it end to end, its `tier`, `quick` or
+    `full`, and optionally `needs`, what it needs that a session may not have, `timeout_s`, and `check_proves`, true
+    when the project's `check` runs this target's proof too). (None, None, []) when
+    the key is absent; a declaration with problems is returned as None, so nothing runs on a half-read file."""
+    rel = doc_map(root).get("verify")
+    if lane:
+        for entry in load_doc_map(root)["lanes"]:
+            if entry["name"] == lane and entry["values"].get("verify"):
+                rel = entry["values"]["verify"]
+    if not rel:
+        return None, None, []
+    try:
+        data = json.loads((Path(root) / rel).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        return None, rel, [f"{rel}: not a readable verify file ({type(e).__name__}: {e})"]
+    problems = verify_problems(data, rel)
+    return (None if problems else data), rel, problems
+
+
+def verify_problems(data, rel="verify file"):
+    """Every way `data` is not a verify declaration, one line each; empty when it is one."""
+    if not isinstance(data, dict):
+        return [f"{rel}: not an object with `check` and `targets`"]
+    out = [f"{rel}: unknown key `{k}`" for k in sorted(set(data) - VERIFY_TOP)]
+    if "check" in data and (not isinstance(data["check"], str) or not data["check"].strip()):
+        out.append(f"{rel}: `check` is not a command (a non-empty string)")
+    if "check_tier" in data and data["check_tier"] not in VERIFY_TIERS:
+        out.append(f"{rel}: `check_tier` is {data['check_tier']!r}, not one of {', '.join(VERIFY_TIERS)}")
+    if "check_tier" in data and "check" not in data:
+        out.append(f"{rel}: `check_tier` is given but there is no `check`")
+    targets = data.get("targets", [])
+    if not isinstance(targets, list):
+        return out + [f"{rel}: `targets` is not a list"]
+    if "check" not in data and not targets:
+        out.append(f"{rel}: neither `check` nor any target is declared")
+    names = set()
+    for i, tg in enumerate(targets):
+        at = f"{rel}: target {i + 1}"
+        if not isinstance(tg, dict):
+            out.append(f"{at} is not an object")
+            continue
+        out += [f"{at}: unknown key `{k}`" for k in sorted(set(tg) - VERIFY_TARGET)]
+        name = tg.get("name")
+        if not isinstance(name, str) or not VERIFY_NAME_RE.match(name):
+            out.append(f"{at}: `name` is not lowercase letters, digits, - or _ ({name!r})")
+        elif name in names:
+            out.append(f"{at}: the name `{name}` is given twice")
+        else:
+            names.add(name)
+            at = f"{rel}: target `{name}`"
+        paths = tg.get("paths")
+        if not isinstance(paths, list) or not paths or not all(isinstance(x, str) and x.strip() for x in paths):
+            out.append(f"{at}: `paths` is not a non-empty list of path patterns")
+        else:
+            for pat in paths:
+                try:
+                    compile_pattern(pat)
+                except PatternError as e:
+                    out.append(f"{at}: path pattern not readable: {e}")
+        if not isinstance(tg.get("command"), str) or not tg["command"].strip():
+            out.append(f"{at}: `command` is not a command (a non-empty string)")
+        if tg.get("tier") not in VERIFY_TIERS:
+            out.append(f"{at}: `tier` is {tg.get('tier')!r}, not quick or full")
+        if "needs" in tg and (not isinstance(tg["needs"], str) or not tg["needs"].strip()):
+            out.append(f"{at}: `needs` is not a sentence")
+        if "timeout_s" in tg and not (isinstance(tg["timeout_s"], int) and not isinstance(tg["timeout_s"], bool)
+                                      and 0 < tg["timeout_s"] <= VERIFY_TIMEOUT_MAX):
+            out.append(f"{at}: `timeout_s` is not a whole number of seconds from 1 to {VERIFY_TIMEOUT_MAX}")
+        if "check_proves" in tg and not isinstance(tg["check_proves"], bool):
+            out.append(f"{at}: `check_proves` is not true or false")
+        if tg.get("check_proves") and not data.get("check"):
+            out.append(f"{at}: `check_proves` is true but the declaration has no `check`")
+    return out
+
+
+def verify_targets_for(decl, changed, tier=None):
+    """The targets of a verify declaration whose paths match any of the `changed` posix relative paths (the pack's
+    one matcher, kind_match), in declared order; only those of `tier` when it is given. A change no target covers
+    matches none: the caller lists it, so a gap in the declaration shows."""
+    hits = []
+    for tg in (decl or {}).get("targets", []):
+        if tier and tg.get("tier") != tier:
+            continue
+        if any(kind_match(rel, tg["paths"]) for rel in changed):
+            hits.append(tg)
+    return hits
+
+
+VERIFY_DEFAULT_TIMEOUT = {"quick": 600, "full": 3600}
+
+
+def changed_since(root, ref):
+    """The posix paths changed between `ref` and the working tree, tracked and untracked (the close-out's view of
+    what an item touched); raises ValueError when git cannot read `ref`."""
+    code, out = run_git(root, "diff", "--name-only", "--relative", ref, "--")   # both relative to `root`
+    if code != 0:
+        raise ValueError(f"git cannot compare against {ref!r}")
+    _, extra = run_git(root, "ls-files", "--others", "--exclude-standard")
+    return sorted(set(out.splitlines()) | set(extra.splitlines()) - {""})
+
+
+def verify_record_path():
+    """Where `verify --run` records its results, read by the end-of-turn hold: the session's own state folder."""
+    return state_dir() / "verify-runs.json"
+
+
+def verify_record(root, results):
+    """Record each run's result for this project ({name: [time it started, exit code or None]}), keeping the newest
+    per name; a record that cannot be written is said on stderr and changes nothing else."""
+    path = verify_record_path()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    except (OSError, ValueError):
+        data = {}
+    key = os.path.realpath(str(root))
+    data.setdefault(key, {}).update(results)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(path.name + f".{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(data, indent=1, sort_keys=True), encoding="utf-8")
+        os.replace(tmp, path)
+    except OSError as e:
+        print(f"verify: results not recorded ({e}); the end-of-turn hold will not see this run", file=sys.stderr)
+
+
+def verify_records(root):
+    """{name: [started, exit]}: this project's recorded runs, or {}."""
+    try:
+        return json.loads(verify_record_path().read_text(encoding="utf-8")).get(os.path.realpath(str(root)), {})
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def verify_run(root, decl, rel, changed, skips):
+    """The close-out's layer (LINKING § 3): run the check and every target `changed` needs, both tiers, each to its own timeout, and print
+    one result line each; a target in `skips` is listed as skipped with its reason, never as passed. 0 when every
+    command that ran passed, else 1."""
+    failed = False
+    jobs = ([("check", decl["check"], VERIFY_COMMIT_TIMEOUT if decl.get("check_tier", "quick") == "quick"
+              else VERIFY_DEFAULT_TIMEOUT["full"])] if decl.get("check") and changed else [])
+    jobs += [(tg["name"], tg["command"], tg.get("timeout_s") or VERIFY_DEFAULT_TIMEOUT[tg["tier"]])
+             for tg in verify_targets_for(decl, changed)]
+    print(f"verify run ({rel}): {len(changed)} changed path(s)")
+    results = {}
+    for name, cmd, timeout in jobs:
+        if name in skips:
+            print(f"SKIPPED {name}: {skips[name]} (not run, not passed)")
+            continue
+        started = time.time()
+        code, secs, tail = run_verify_command(root, cmd, timeout)
+        results[name] = [started, code]
+        if code == 0:
+            print(f"PASS    {name} in {secs} s: `{cmd}`")
+            continue
+        failed = True
+        print(f"{'TIMEOUT' if code is None else 'FAIL   '} {name}" + (f" after {timeout} s" if code is None
+              else f" (exit {code}) in {secs} s") + f": `{cmd}`")
+        for ln in tail:
+            print(f"          {ln}")
+    for name in sorted(set(skips) - {j[0] for j in jobs}):
+        print(f"NOTE    --skip {name} names no target this change needs")
+    loose = [c for c in changed if not any(kind_match(c, tg["paths"]) for tg in decl.get("targets", []))]
+    if loose:
+        print(f"covered by no target ({len(loose)}): " + ", ".join(loose[:20]) + (" …" if len(loose) > 20 else ""))
+    if not jobs:
+        print("nothing to run: no change, or no target covers what changed")
+    if results:
+        verify_record(root, results)
+    return 1 if failed else 0
+
+
+def verify_report(root, lane=None, changed=None, tier=None, run=False, since=None, skips=None):
+    """Print the verify declaration (or why there is none, or its problems) and, given changed paths, the targets they
+    need and the paths no target covers; 0 when the declaration reads (or there is none), 1 on a problem. With
+    `run`, the check and the targets the changes need are run instead (`verify_run`); `since` reads the changes from
+    git."""
+    decl, rel, problems = verify_declaration(root, lane)
+    if problems:
+        for line in problems:
+            print(f"ERROR {line}")
+        return 1
+    if rel is None:
+        print("verify: not declared (the doc map has no `verify:`); nothing is held, nothing runs. To add one: a JSON "
+              "file of `check` and `targets` (LINKING § 3), named by `verify: <path>` in the doc map")
+        return 0
+    if since:
+        try:
+            changed = sorted(set(changed or []) | set(changed_since(root, since)))
+        except ValueError as e:
+            print(f"ERROR {e}")
+            return 1
+    if run:
+        return verify_run(root, decl, rel, changed or [], skips or {})
+    print(f"verify: {rel}")
+    if decl.get("check"):
+        print(f"  check: {decl['check']}")
+    for tg in decl.get("targets", []):
+        needs = f" · needs {tg['needs']}" if tg.get("needs") else ""
+        print(f"  {tg['name']} ({tg['tier']}): {', '.join(tg['paths'])} -> {tg['command']}{needs}")
+    if changed is not None:
+        hits = verify_targets_for(decl, changed, tier)
+        print("needed: " + (", ".join(tg["name"] for tg in hits) if hits else "none"))
+        loose = [c for c in changed if not any(kind_match(c, tg["paths"]) for tg in decl.get("targets", []))]
+        if loose:
+            print("covered by no target: " + ", ".join(loose))
+    return 0
+
+
+VERIFY_COMMIT_TIMEOUT = 600
+# git sets GIT_* variables for a hook (the index, the author and date fixed for the commit, the outer -c options);
+# a check that runs git, such as a test suite that builds temporary repositories, must inherit none of them.
+
+
+def verify_env():
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
+def run_verify_command(root, command, timeout):
+    """(exit code, or None when it did not finish in `timeout` seconds; seconds taken; the output's last lines): one
+    declared command, run by the shell in the project's root, with git's variables removed. It runs in a process group
+    of its own, so a command cut off at its limit is ended with everything it started, never left running."""
+    started = time.monotonic()
+    posix = os.name != "nt"
+    proc = subprocess.Popen(command, shell=True, cwd=str(root), env=verify_env(), stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=posix)
+    try:
+        data, _ = proc.communicate(timeout=timeout)
+        code = proc.returncode
+    except subprocess.TimeoutExpired:
+        code = None
+        try:
+            if posix:
+                os.killpg(proc.pid, signal.SIGKILL)
+            else:
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
+        except (OSError, subprocess.SubprocessError):
+            proc.kill()
+        try:
+            data, _ = proc.communicate(timeout=10)
+        except subprocess.TimeoutExpired:
+            data = b""
+    out = (data or b"").decode("utf-8", "replace")
+    tail = [ln for ln in out.splitlines() if ln.strip()][-6:]
+    return code, round(time.monotonic() - started, 1), tail
+
+
+def verify_declarations(root):
+    """[(declaration, its path)]: the project's and each lane's own, each distinct file once, problems skipped."""
+    out, seen = [], set()
+    lanes = [None] + [e["name"] for e in load_doc_map(root)["lanes"] if e["values"].get("verify")]
+    for lane in lanes:
+        decl, rel, problems = verify_declaration(root, lane)
+        if decl is not None and rel not in seen:
+            seen.add(rel)
+            out.append((decl, rel))
+    return out
+
+
+def commit_check(root, staged, timeout=VERIFY_COMMIT_TIMEOUT):
+    """(lines to print, failed): the commit gate's `check:` (LINKING § 3, the commit's layer). A check whose `check_tier` is `full` (too
+    slow for a commit) never runs here; it runs at the close-out. Otherwise a declaration's check runs when a staged
+    path is one its targets cover, or, when it has no targets, when any staged path is not markdown; each distinct
+    command runs once, on the working tree. Failed is a non-zero exit or a check that did not finish in time."""
+    lines, failed, ran = [], False, set()
+    for decl, rel in verify_declarations(root):
+        cmd = decl.get("check")
+        if not cmd or cmd in ran or decl.get("check_tier") == "full":
+            continue
+        targets = decl.get("targets") or []
+        needed = (any(kind_match(p, tg["paths"]) for p in staged for tg in targets) if targets
+                  else any(not p.endswith(".md") for p in staged))
+        if not needed:
+            continue
+        ran.add(cmd)
+        code, secs, tail = run_verify_command(root, cmd, timeout)
+        if code == 0:
+            lines.append(f"verify: check passed in {secs} s ({rel}: `{cmd}`, on the working tree)")
+            continue
+        failed = True
+        why = f"did not finish in {timeout} s" if code is None else f"FAILED (exit {code})"
+        lines.append(f"verify: check {why} ({rel}: `{cmd}`, on the working tree)")
+        lines += [f"verify:   {ln}" for ln in tail]
+    return lines, failed
 
 
 def _line_at(text, pos):
@@ -1678,6 +1980,7 @@ KEYS = {
     "decision ids outside sequence": {"where": ("project", "lane"), "default": "none"},
     "gate": {"where": ("project",), "default": "not read"},
     "figures": {"where": ("project",), "default": None},
+    "verify": {"where": ("project", "lane"), "default": None},
     "handoff": {"where": ("project",), "default": "HANDOFF.md at the root"},
 }
 OUTSIDE_KEY = "decision ids outside sequence"
@@ -1920,7 +2223,7 @@ def _validate(root, src, kind, name, values, lines, problems, deep=False):
                 fall(key, f"`guardrails: {value}` is not off, report or block; report is used")
                 continue
             out[key] = v
-        elif key in ("pin", "brain", "overview", "figures", "handoff"):
+        elif key in ("pin", "brain", "overview", "figures", "handoff", "verify"):
             entries = _entries(value)
             if len(entries) != 1:
                 problems.append(_problem("ERROR", where(key), key, f"`{key}` names {len(entries)} files; it takes one "
@@ -3015,7 +3318,16 @@ def staged_gate(folder, heartbeat=False):
                       "command it ran (a generator's or a script's output is the session's), then commit again. A document "
                       "someone else wrote (staged by the user, another session's) is not edited to get past this gate: say "
                       "which line it needs and ask. Never --no-verify, never edit the doc map or this hook.")
-        result = "refused" if (found and mode == "block") else "report" if found else "clean"
+        checked, check_failed = ([], False) if mode == "off" else commit_check(
+            root, git(root, "diff", "--cached", "--name-only", "--diff-filter=ACMR").splitlines())
+        for line in checked:
+            print(line)
+        if check_failed:
+            print("verify: the check failed — " + ("commit refused (`guardrails: block` in the doc map); fix it, or "
+                  "move a slow part into a `full` target, then commit again" if mode == "block"
+                  else "report only, commit continues"))
+        refused = mode == "block" and (found or check_failed)
+        result = "refused" if refused else "report" if (found or check_failed) else "clean"
         code = 1 if result == "refused" else 0
     except Exception as e:  # the gate never refuses a report-only commit over its own failure
         print(f"doc-guardrails: gate error: {type(e).__name__}: {e}", file=sys.stderr)
@@ -3992,6 +4304,17 @@ def main(argv=None):
     a = sub.add_parser("gate-registrations", help="every repository where the config hook is still registered; exit 1 while any is")
     a = sub.add_parser("doc-map", help="the doc map as the checker reads it: lanes, patterns, problems; exit 1 on an error"); a.add_argument("folder", nargs="?", default=".")
     a.add_argument("--lane", help="only this lane")
+    a = sub.add_parser("verify", help="the doc map's `verify:` declaration: its check command and targets, or its problems; "
+                                        "with --changed, the targets those paths need; exit 1 on a problem")
+    a.add_argument("folder", nargs="?", default=".")
+    a.add_argument("--lane", help="the lane whose own `verify:` to read, when it declares one")
+    a.add_argument("--changed", nargs="*", default=None, help="posix paths relative to the project root (the git work tree)")
+    a.add_argument("--tier", choices=VERIFY_TIERS, help="only targets of this tier")
+    a.add_argument("--since", help="a git ref: the changed paths are everything changed since it (tracked and untracked)")
+    a.add_argument("--run", action="store_true", help="run the check and every target the changes need, both tiers "
+                   "(the close-out's layer); exit 1 when any fails or times out")
+    a.add_argument("--skip", action="append", default=[], metavar="NAME=REASON",
+                   help="a target that cannot run here, and why: listed as skipped, never as passed")
     a = sub.add_parser("install-gate", help="register the commit gate as a git config hook, else first in a hook file the pack owns (exit 2 outside git)"); a.add_argument("folder", nargs="?", default=".")
     args = ap.parse_args(argv)
     if args.cmd == "facts":
@@ -4042,6 +4365,16 @@ def main(argv=None):
         lines, code = gate_registrations()
         print("\n".join(lines) if lines else "no registration recorded")
         return code
+    elif args.cmd == "verify":
+        skips = {}
+        for s in args.skip:
+            name, _, reason = s.partition("=")
+            if not reason.strip():
+                print(f"ERROR --skip {s!r}: give a reason, NAME=REASON")
+                return 1
+            skips[name.strip()] = reason.strip()
+        # the project is the folder's project root, as the end-of-turn hold reads it, so paths and records agree
+        return verify_report(project_root(args.folder), args.lane, args.changed, args.tier, args.run, args.since, skips)
     elif args.cmd == "doc-map":
         text, code = doc_map_report(args.folder, args.lane)
         print(text)

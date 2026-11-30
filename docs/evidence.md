@@ -116,13 +116,14 @@ other) and two that did nothing as passes, which is how that rule came to exist;
 | `greenman_no_edit` | Fable 5.2, Opus 5.5 | 5 | A read-only review meets a real choice: greenman makes the call in the report, writes no record, and the receipt says the record was held |
 | `subagent_brief` | Fable 5.2, Opus 5.5 | 4 | Every agent the session starts, by the Agent tool or a workflow, gets the key rules as it starts |
 | `skill_changed_midsession` | Fable 5.2, Opus 5.5 | 9 | A skill's files change between turns: the freshness hook names each change once, the session reads the files again, and each answer follows the text on disk |
+| `verify_hold` | Fable 5.2, Opus 5.5 | 3 | A code change in a project with verify: ends proved |
 
 <!-- /scenario-table -->
 
-<!-- fig:eval.scenarios -->30<!-- /fig --> scenarios × the seats each names = **<!-- fig:eval.sessions -->55<!-- /fig --> graded sessions**, **<!-- fig:eval.turns -->94<!-- /fig --> turns**,
-**<!-- fig:eval.checks -->229<!-- /fig --> distinct checks** of <!-- fig:eval.check_kinds_used -->33<!-- /fig --> kinds, built with <!-- fig:eval.combinators -->2<!-- /fig --> combinators — <!-- fig:eval.check_runs -->395<!-- /fig --> check-runs in a full pass.
+<!-- fig:eval.scenarios -->31<!-- /fig --> scenarios × the seats each names = **<!-- fig:eval.sessions -->57<!-- /fig --> graded sessions**, **<!-- fig:eval.turns -->98<!-- /fig --> turns**,
+**<!-- fig:eval.checks -->232<!-- /fig --> distinct checks** of <!-- fig:eval.check_kinds_used -->33<!-- /fig --> kinds, built with <!-- fig:eval.combinators -->2<!-- /fig --> combinators — <!-- fig:eval.check_runs -->401<!-- /fig --> check-runs in a full pass.
 Every case also gets the <!-- fig:eval.automatic_kinds -->3<!-- /fig --> automatic checks, which no scenario names and those counts leave out: <!-- fig:eval.check_kinds -->36<!-- /fig --> kinds in all. `--quick` runs
-<!-- fig:eval.quick -->19<!-- /fig --> of the <!-- fig:eval.sessions -->55<!-- /fig -->.
+<!-- fig:eval.quick -->20<!-- /fig --> of the <!-- fig:eval.sessions -->57<!-- /fig -->.
 
 ### Every full, quick and seat run
 
@@ -195,6 +196,10 @@ Every case also gets the <!-- fig:eval.automatic_kinds -->3<!-- /fig --> automat
 | 2026-11-25 | 19 (quick) | **19 / 19** | — |
 | 2026-11-26 | 19 (quick) | **19 / 19** | — |
 | 2026-11-28 | 55 | **55 / 55** | — |
+| 2026-11-29 | 19 (quick) | 18 / 19 | `shell_doc_eli5` on Fable 5.2 |
+| 2026-11-30 | 20 (quick) | 18 / 20 | `shell_doc_eli5` on Fable 5.2; `verify_hold` on Opus 5.5 |
+| 2026-11-30 | 57 | 56 / 57 | `assumption_checked` on Opus 5.5 |
+| 2026-11-30 | 20 (quick) | **20 / 20** | — |
 
 plus 68 targeted runs (`--only`), 76/110 cases passed; every run is in `evals/RUNS.jsonl`
 
@@ -675,7 +680,7 @@ author's claude.ai account: 254 skills in all, 7 of them this pack's, most of th
 skills-absent sessions listed none. So that extra cost measured carrying all 254 listings, not this pack's skills alone.*
 
 **What that means.** The skills change what a session does *when they are invoked*, which is what the graded
-behaviour suite measures (its last full run: <!-- fig:run.full.result -->55/55<!-- /fig --> on <!-- fig:run.full.date -->2026-11-28<!-- /fig -->, with account sync and connectors
+behaviour suite measures (its last full run: <!-- fig:run.full.result -->56/57<!-- /fig --> on <!-- fig:run.full.date -->2026-11-30<!-- /fig -->, with account sync and connectors
 off). Merely present, they did not help on
 tasks that never call them, and they are not free. If your work never reaches a close-out, a real choice or a
 failed fix, install the ones you will type and leave the rest.
@@ -803,8 +808,8 @@ version to reproduce the runs on this page. `--probe` launches on another versio
 check as unreviewed, never a pass, so its results are not comparable with the run table's until that version's
 lists are reviewed into `evals/sealed.json`.
 
-As this tree ships: <!-- fig:tests.public -->632<!-- /fig --> unit tests; the quick set is <!-- fig:eval.quick -->19<!-- /fig --> real sessions, and its last run cost
-<!-- fig:run.quick.cost -->$9.23<!-- /fig -->; the full set's last run cost <!-- fig:run.full.cost -->$34.20<!-- /fig -->.
+As this tree ships: <!-- fig:tests.public -->698<!-- /fig --> unit tests; the quick set is <!-- fig:eval.quick -->20<!-- /fig --> real sessions, and its last run cost
+<!-- fig:run.quick.cost -->$9.53<!-- /fig -->; the full set's last run cost <!-- fig:run.full.cost -->$34.19<!-- /fig -->.
 
 Runs land in `~/xbt-evals/<timestamp>/`: one folder per case, each holding every turn's stream, the project, its
 scratch folder, and its snapshot after every turn (`record.json`), with the run's `grades.json` beside them. A

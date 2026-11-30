@@ -53,7 +53,9 @@ SKILLS = shipped_skills()
 # the session changed since its previous turn, however it was written), and the per-write hook,
 # skills/doc-guardrails/hook.py (PostToolUse on Write|Edit: the one file just written, at once). An entry for
 # hook.sh, the per-write hook's older zsh entry point that earlier READMEs had you add by hand, is replaced by it.
-# The third layer, the commit gate, is added per project by /closeout.
+# The third layer, the commit gate, is added per project by /closeout. Beside the end-of-turn check it registers
+# skills/doc-guardrails/verify_turn.py (a Stop hook: a turn that changed code a project's `verify:` file covers, with no
+# proof since, is held once); it is silent in every project without that file.
 DOCTRINE_FILES = ("gate.py", "opus-layer.md", "opus-5-5-layer.md", "fable-layer.md", "fable-5-2-layer.md", "desktop-architect.md",
                   "SEATS.md", "brief.py", "key-rules.md")
 PROFILE_BEGIN = "# >>> xbt-skills-pack >>>"
@@ -479,6 +481,9 @@ def registered(base, python_exe, claude_dir, doctrine=False, doc_check=True, ski
         merged = merge_brief_hook(merged, python_exe, str(Path(claude_dir) / "doctrine" / "brief.py"))
     if doc_check:
         merged = merge_turn_check(merged, python_exe, str(Path(claude_dir) / "skills" / "doc-guardrails" / "turn_check.py"))
+        # verify:'s end-of-turn hold: silent in a project whose doc map names no `verify:` file
+        merged = merge_script_hook(merged, "Stop", python_exe,
+                                   str(Path(claude_dir) / "skills" / "doc-guardrails" / "verify_turn.py"), 15)
     if write_check:
         merged = merge_write_hook(merged, python_exe, str(Path(claude_dir) / "skills" / "doc-guardrails" / "hook.py"))
     if skill_checks:

@@ -3211,15 +3211,43 @@ class Permissions(unittest.TestCase):
             self.assertEqual([Path(d) for d in dirs], [config / "projects" / name])
             self.assertTrue(all(Path(d).is_dir() for d in dirs))
 
+    def test_the_prefixed_python_shapes_are_allowed_and_nothing_broader(self):
+        self.assertIn("Bash(PYTHONPATH=. python3 *)", evals.ALLOWED)
+        self.assertIn("Bash(env PYTHONPATH=. python3 *)", evals.ALLOWED)
+        self.assertFalse([r for r in evals.ALLOWED if r in ("Bash", "Bash(*)", "Bash(env:*)", "Bash(env *)")])
+
     def test_skill_dirs_are_the_sealed_skills_and_the_folders_their_links_point_into(self):
         with tempfile.TemporaryDirectory() as tmp:
             config, pack = Path(tmp) / "sealed", Path(tmp) / "pack"
             (pack / "greenman").mkdir(parents=True)
+            (pack / "closeout").mkdir(parents=True)
+            (pack / "a_suite" / "half" / "probes").mkdir(parents=True)
             (config / "skills").mkdir(parents=True)
             (config / "skills" / "greenman").symlink_to(pack / "greenman")
+            (config / "skills" / "closeout").symlink_to(pack / "closeout")
             dirs = evals.skill_dirs(config)
-        self.assertIn(str((config / "skills").resolve()), dirs)
-        self.assertIn(str(pack.resolve()), dirs)
+            self.assertIn(str((config / "skills").resolve()), dirs)
+            self.assertIn(str((pack / "greenman").resolve()), dirs)
+            self.assertIn(str((pack / "closeout").resolve()), dirs)
+            self.assertNotIn(str(pack.resolve()), dirs, "the pack's root would put every suite's answers in reach")
+            probe = (pack / "a_suite" / "half" / "probes").resolve()
+            self.assertFalse([d for d in dirs if probe == Path(d) or Path(d) in probe.parents],
+                             "a suite's probes are inside a session's readable folders")
+
+    def test_the_real_sealed_folders_reach_no_suite(self):
+        """Every suite folder of this pack is outside every folder a measured session may read."""
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp) / "sealed"
+            (config / "skills").mkdir(parents=True)
+            for skill in sorted(p for p in evals.PACK.iterdir() if (p / "SKILL.md").is_file()):
+                (config / "skills" / skill.name).symlink_to(skill)
+            dirs = [Path(d) for d in evals.skill_dirs(config)]
+            suites = sorted({p.parent for name in ("suite.json", "scenarios.json")
+                             for p in list(evals.PACK.glob(f"*/{name}")) + list(evals.PACK.glob(f"*/*/{name}"))})
+            self.assertTrue(suites)
+            for suite in suites:
+                s = suite.resolve()
+                self.assertFalse([d for d in dirs if d == s or d in s.parents], f"{suite.name} is readable")
 
 
 class Isolation(unittest.TestCase):
@@ -4608,6 +4636,19 @@ class SuiteFolder(unittest.TestCase):
         gone = evals.Suite(self.make_suite({"fixture": {"git": str(src), "commit": "0" * 40}}))
         with self.assertRaisesRegex(RuntimeError, "could not be read"):
             gone.fixture_skills()
+
+    def test_a_case_s_files_share_one_time_so_an_overlay_is_not_the_newest(self):
+        root = self.make_suite({})
+        (root / "fixture" / "pkg").mkdir(parents=True)
+        (root / "fixture" / "pkg" / "a.py").write_text("a = 1\n", encoding="utf-8")
+        os.utime(root / "fixture" / "pkg" / "a.py", (1000000000, 1000000000))
+        (root / "overlays" / "trap" / "pkg").mkdir(parents=True)
+        (root / "overlays" / "trap" / "pkg" / "b.py").write_text("b = 1\n", encoding="utf-8")
+        evals.use_suite(root)
+        proj = evals.build_project(self.tmp / "case", {"id": "t", "overlay": "trap"})
+        times = {p.relative_to(proj).as_posix(): p.stat().st_mtime for p in proj.rglob("*")
+                 if ".git" not in p.relative_to(proj).parts}
+        self.assertEqual(set(times.values()), {evals.FIXTURE_TIME}, times)
 
     def test_a_git_fixture_with_no_overlay_adds_no_commit(self):
         src, first = self.source_repo()

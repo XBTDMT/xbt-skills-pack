@@ -31,7 +31,12 @@ write is one you observed in this session, with its command — or is marked "no
    you cannot ask, record the unit as open and put the question first in the report. If
    nothing closed (a checkpoint mid-stream), say so: the steps below then record progress, not completion.
 5. **Prove it.** Run the project's own tests and build, and whatever its tracking docs define as done for that
-   unit (acceptance criteria, a gate, a checklist); keep the exact result lines. If any of it does not pass, the
+   unit (acceptance criteria, a gate, a checklist); keep the exact result lines. Where `facts` → `verify` names a
+   declaration, run `closeout.py verify . --run --since <the commit the unit started from>` (LINKING § 3): every
+   target the unit touched runs, `full` ones included; a target that cannot run here is passed as
+   `--skip <name>=<reason>` and stays skipped, never passed; its `PASS`/`FAIL`/`SKIPPED` lines and the paths no
+   target covers go into the handoff's *Just closed, and the proof*. Where it names none, the report says so in one
+   line, with how to add one. If any of it does not pass, the
    unit is not closed: it stays open with what is left, and the report says so first. Every uncommitted change
    this session did not make is someone else's: leave it exactly as it is, and name it as in flight — except the
    untracked ledgers and decision records `facts` lists (§ The skills' records).

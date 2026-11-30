@@ -99,6 +99,8 @@ class InstallRun(unittest.TestCase):
         self.assertEqual(self.hooks(), {
             "Stop": [{"hooks": [install.launched(sys.executable, str(self.claude_dir / "skills" / "doc-guardrails" /
                                                                      "turn_check.py"), 30)]},
+                     {"hooks": [install.launched(sys.executable, str(self.claude_dir / "skills" / "doc-guardrails" /
+                                                                     "verify_turn.py"), 15)]},
                      {"hooks": [install.launched(sys.executable, str(eli5 / "receipt_check.py"), 10)]}],
             "PostToolUse": [{"matcher": "Write|Edit",
                              "hooks": [install.launched(sys.executable, str(self.claude_dir / "skills" / "doc-guardrails" /
@@ -392,7 +394,7 @@ class InstallRun(unittest.TestCase):
         self.assertTrue((self.claude_dir / "skills" / "closeout" / "closeout.py").is_file())
         self.assertTrue((self.claude_dir / "CLAUDE.md").is_file())
         hooks = self.hooks()
-        self.assertEqual(len(hooks["Stop"]), 2)                         # the turn check and the receipt check
+        self.assertEqual(len(hooks["Stop"]), 3)                         # the turn check, the verify hold and the receipt check
         self.assertEqual(hooks["SessionStart"][0], {"hooks": [install.launched(sys.executable,
                                                                                str(self.claude_dir / "doctrine" / "gate.py"), 10)]})
         self.assertEqual(hooks["SessionStart"][1]["matcher"], "resume")

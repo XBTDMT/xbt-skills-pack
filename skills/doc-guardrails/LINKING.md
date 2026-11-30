@@ -129,12 +129,54 @@ The keys (the checker's own table; a test holds the two equal):
 | `brain`, `overview` | project | one file | not in this checkout: a warning |
 | `figures` | project | one file: a JSON file of figure sources, checked by `closeout.py figures` | not in this checkout: a warning |
 | `handoff` | project | one file: the handoff whose *Open items* `audit` checks, when it is not `HANDOFF.md` at the root | not in this checkout: a warning |
+| `verify` | project; lane | one file: a JSON file that says how a change is proved, read by `closeout.py verify` (below) | not in this checkout: a warning; a file that does not read: every problem reported, and nothing runs from it |
 | `branch` | lane | a pattern for the lane's branch names (`audit-*`) | reported |
 | `decision ids` | lane | `G-<letters><n>`; default `G-` and the first letter of the lane's id prefix | reported |
 | `decision ids outside sequence` | project; lane | decision ids and ranges (`G-<n>, G-<m>`, `G-<a>..G-<b>`): ids the project or lane recorded outside its numbering | an entry that is not an id or a range: reported, and none is used |
 
 `gate: config-hook` matters only in a repository whose `core.hooksPath` is a folder the project tracks: there the
 commit gate is registered only when the map says so (§ 6).
+
+**`verify:` names the file that says how a change is proved.** It is JSON, so a command keeps its pipes, quotes and
+`&&` as written and both Pythons read it with the standard library; the project keeps it wherever it likes and the
+map points at it, as `figures:` does. It holds `check`, the one command that runs the tests, lint and types, and
+`targets`, one per part of the project: a `name` (lowercase letters, digits, `-`, `_`), the `paths` it covers in the
+pattern grammar below, the `command` that proves it end to end, and its `tier`, `quick` (short enough to ask for
+after a change) or `full` (run at a close-out); optionally `needs`, what the command needs that a session may not have
+(a device, a running service, an account), `timeout_s`, from 1 to 7200, and `check_proves`, true when `check` runs
+this target's proof too (a unit-test target inside the whole suite); and at the top, optionally, `check_tier`:
+`quick` (the default) or `full`, for a check too slow to run at every commit. A lane may name its own file. The
+changed paths pick the targets, so a thread on one part proves that part; a change no target covers is listed, so a
+gap shows. `closeout.py verify [folder] [--lane <name>] [--changed <paths>…] [--tier quick|full]` prints the
+declaration, or each problem with exit 1, and, given changed paths, the targets they need.
+
+Three layers read it, so nobody has to remember to type anything. **At the end of a turn** (`verify_turn.py`, a Stop
+hook beside the end-of-turn check, registered with the next release): the turn is everything since the prompt the
+user last typed; a path a `quick` target covers that it changed (with a write tool, through a shell command that names
+the file and changed it at or after that command, or a shell deletion) is held unless the target was proved after
+the change: a run of `closeout.py verify … --run` recorded after it, the declared command run whole (read as shell
+words: a command inside a quoted string does not count, one behind `timeout`, `env` or an assignment does, an extra
+argument that narrows it does not), or `check` for a target with `check_proves`; or unless one sentence of a report
+(the session's last text before the user, a notification or another agent speaks) names the target and says what
+proved it or why it cannot run here. Each target is held at most once per typed prompt; `full` targets, paths no
+target covers and paths the doc map's `exempt:` names never hold. **At a commit** (the commit gate): a `quick` `check` runs when a staged path is one
+the targets cover (with no targets, when any staged path is not markdown), on the working tree, with every `GIT_`
+variable removed and a 600 s limit, after which it is ended with everything it started; a failure is reported and the commit continues, unless the doc map says
+`guardrails: block`, which refuses it. **At a close-out**: `closeout.py verify . --run --since <ref>` runs `check` and every target
+the changes since `ref` need, both tiers, each to its own `timeout_s` (600 s quick, 3600 s full by default), and
+prints `PASS`, `FAIL` or `TIMEOUT` per command, with the last lines of a failure; `--skip <name>=<reason>` lists a
+target that cannot run here as skipped, never as passed, and the paths no target covers are listed; each result is
+recorded (`verify-runs.json` in the doc-guardrails state folder), which is what the end-of-turn hold reads. A project
+without `verify:` is never held or refused; `closeout.py facts` → `verify` says whether it has one.
+
+```
+{"check": "python3 -m unittest discover -s tests",
+ "targets": [
+  {"name": "api", "paths": ["src/api/**", "engine/**"], "command": "python3 -m pytest tests/api -q", "tier": "quick"},
+  {"name": "web", "paths": ["web/**"], "command": "npm run build && npx playwright test smoke", "tier": "quick",
+   "needs": "node and a browser"},
+  {"name": "backtest", "paths": ["research/**"], "command": "python3 -m research.backtest --sample", "tier": "full"}]}
+```
 
 **Decision ids outside the sequence.** The next decision id of a section is one past the highest id recorded in its
 own form (`G-<n>`, or the lane's `decision ids`) in its decisions folder and ledger; the ids `decision ids outside
