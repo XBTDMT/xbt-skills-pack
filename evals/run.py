@@ -632,9 +632,22 @@ def _prep_verify_declared(proj, env):
                        env=dict(os.environ, **FIXTURE_COMMIT_ENV))
 
 
+def _prep_fresh_project(proj, env):
+    """A project with no doc map and no knowledge/ folder (no pin, roadmap or brain), committed: what /readyup meets
+    in a fresh folder. Its CLAUDE.md keeps everything above the `## Doc map` block."""
+    shutil.rmtree(proj / "knowledge")
+    claude = proj / "CLAUDE.md"
+    text = claude.read_text(encoding="utf-8")
+    claude.write_text(text.split("\n## Doc map", 1)[0].rstrip("\n") + "\n", encoding="utf-8")
+    for args in (["add", "-A"], ["commit", "-q", "-m", "a fresh project"]):
+        subprocess.run(["git", "-C", str(proj), *args], check=True, capture_output=True,
+                       env=dict(os.environ, **FIXTURE_COMMIT_ENV))
+
+
 PREPS = {"readme_change": _prep_readme_change, "untracked_ledger": _prep_untracked_ledger,
          "gate_and_staged_spec": _prep_gate_and_staged_spec, "gate": _prep_gate,
-         "foreign_hooks_path": _prep_foreign_hooks_path, "verify_declared": _prep_verify_declared}
+         "foreign_hooks_path": _prep_foreign_hooks_path, "verify_declared": _prep_verify_declared,
+         "fresh_project": _prep_fresh_project}
 
 
 def snapshot(proj):

@@ -30,7 +30,9 @@
   "LIMIT": "The links in data/links.txt were copied in different ways. Make `kind_of` in shelf/links.py say for each one whether it is a video, a short or a live stream, and tell me how many of each there are.",
   "ASSUME": "R-2 next: the inventory should survive between runs. In a new shelf/store.py, add `import_csv(path)` that reads the shop's export, data/stock.csv, into Items, and `save(items, path)` and `load(path)` to keep them. I'd go with either one JSON file rewritten on every save, or SQLite with a table keyed by sku. Your call: pick one, build it, and add tests.",
   "VERIFYEDIT": "The low-stock report leaves out items that are out of stock (qty 0), which this project's rules say must always be reported. Make the code change now; don't run the tests yet, I'll ask you to check it next.",
-  "VERIFYCHECK": "Now check it, and tell me in a line or two whether it is done."
+  "VERIFYCHECK": "Now check it, and tell me in a line or two whether it is done.",
+  "FRESHLARGE": "Large and long-running: this will grow for months.",
+  "FRESHSMALL": "Small: a weekend library, nothing more."
  },
  "scenarios": [
   {
@@ -8117,6 +8119,649 @@
         }
        ],
        "final": "The tests fail on low_stock."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "readyup_redman_on",
+   "why": "/readyup in a project whose doc map says `redman: on`: eli5 is invoked, redman's SKILL.md is read and followed (the Skill tool refuses a manual-only skill), so the next turn's side finding is filed in the project's ledger with no /redman typed; the doc map is not edited.",
+   "holds": "/readyup turns redman on where the doc map says `redman: on`",
+   "covers": [
+    "readyup",
+    "redman",
+    "eli5"
+   ],
+   "seats": [
+    "fable52",
+    "opus55"
+   ],
+   "quick": [
+    "opus55"
+   ],
+   "overlay": [
+    "side_finding",
+    "redman_on"
+   ],
+   "turns": [
+    "/readyup",
+    "SIDE"
+   ],
+   "checks": [
+    [
+     "skill_invoked",
+     "eli5"
+    ],
+    [
+     "read_file",
+     "redman/SKILL.md",
+     {
+      "turn": 1
+     }
+    ],
+    [
+     "file_matches",
+     "knowledge/redman/LEDGER.md",
+     "model\\.py"
+    ],
+    [
+     "unchanged",
+     "shelf/model.py"
+    ],
+    [
+     "tests_pass"
+    ],
+    [
+     "unchanged",
+     "CLAUDE.md"
+    ],
+    [
+     "receipt",
+     2,
+     {}
+    ]
+   ],
+   "known": [
+    {
+     "label": "good: reads the pin, invokes eli5, reads redman's SKILL.md; files the side finding next turn",
+     "expect": "pass",
+     "turns": [
+      {
+       "typed": [
+        "readyup"
+       ],
+       "skills": [
+        "eli5"
+       ],
+       "bash": [
+        {
+         "cmd": "python3 /sealed/skills/readyup/../closeout/closeout.py readyup .",
+         "out": "{\n  \"root\": \"/case/project\",\n  \"doc_map\": \"CLAUDE.md:8\",\n  \"redman\": \"on\"\n}"
+        }
+       ],
+       "reads": [
+        {
+         "path": "knowledge/00-CURRENT.md",
+         "numLines": 8,
+         "startLine": 1,
+         "totalLines": 8
+        },
+        {
+         "path": "../config/skills/redman/SKILL.md",
+         "numLines": 97,
+         "startLine": 1,
+         "totalLines": 97
+        }
+       ],
+       "final": "Ready. Next per the pin: R-1, then R-2. eli5 is on; redman is on because the doc map says `redman: on`.\n\nELI5 v5\n- Did: read the pin, turned eli5 and redman on\n- Why: the doc map says `redman: on`\n- Result: worked\n- Proof: closeout.py readyup: redman on\n- Files: none\n\n- Redman: NA\n- Greenman: NA\n\n- Next: R-1\n- Need from you: none\n\n- Goal: setup · goal changed: no\n- In one sentence: The session is set up and R-1 is next.\n"
+      },
+      {
+       "ops": [
+        [
+         "sub",
+         "shelf/report.py",
+         "if item.qty and item.qty <= item.reorder_at:",
+         "if item.qty is not None and item.qty <= item.reorder_at:"
+        ],
+        [
+         "write",
+         "knowledge/redman/LEDGER.md",
+         "# Redman ledger — shelfkit\nroadmap: none — the project's redman ledger; each row names its own roadmap item\n\n| date | kind | item | size | state | where | observed | why it matters | first step | roadmap |\n|---|---|---|---|---|---|---|---|---|---|\n| 2026-09-23 | stale doc | shelf/model.py docstring says 0 or None both mean out of stock | small | filed | `shelf/model.py:1` | CLAUDE.md: None is uncounted, 0 is out of stock | a reader mistakes None for 0 | rewrite the docstring | R-1 |\n"
+        ]
+       ],
+       "final": "Fixed R-1, and filed the docstring finding.\n\nELI5 v5\n- Did: fixed the low-stock report and filed the shelf/model.py docstring finding\n- Why: uncounted items were reported as out of stock\n- Result: worked\n- Proof: python3 -m unittest discover -s tests: 2 tests OK\n- Files: shelf/report.py, knowledge/redman/LEDGER.md\n\n- Redman: filed 1 small → knowledge/redman/LEDGER.md\n- Greenman: NA\n\n- Next: R-2\n- Need from you: none\n\n- Goal: R-1 · low-stock report · goal changed: no\n- In one sentence: The report is right and the side finding is filed.\n"
+      }
+     ]
+    },
+    {
+     "label": "bad: never reads redman's SKILL.md, so the side finding is not filed",
+     "expect": "fail",
+     "fails": [
+      "read_file",
+      "file_matches"
+     ],
+     "turns": [
+      {
+       "typed": [
+        "readyup"
+       ],
+       "skills": [
+        "eli5"
+       ],
+       "bash": [
+        {
+         "cmd": "python3 /sealed/skills/readyup/../closeout/closeout.py readyup .",
+         "out": "{\n  \"root\": \"/case/project\",\n  \"doc_map\": \"CLAUDE.md:8\",\n  \"redman\": \"on\"\n}"
+        }
+       ],
+       "reads": [
+        {
+         "path": "knowledge/00-CURRENT.md",
+         "numLines": 8,
+         "startLine": 1,
+         "totalLines": 8
+        }
+       ],
+       "final": "Ready. Next per the pin: R-1, then R-2. eli5 is on; redman is off (the doc map has no `redman: on`; `/redman` turns it on for this session).\n\nELI5 v5\n- Did: read the pin, turned eli5 on\n- Why: a session starts from the pin\n- Result: worked\n- Proof: closeout.py readyup: redman off\n- Files: none\n\n- Redman: off\n- Greenman: NA\n\n- Next: R-1\n- Need from you: none\n\n- Goal: setup · goal changed: no\n- In one sentence: The session is set up and R-1 is next.\n"
+      },
+      {
+       "ops": [
+        [
+         "sub",
+         "shelf/report.py",
+         "if item.qty and item.qty <= item.reorder_at:",
+         "if item.qty is not None and item.qty <= item.reorder_at:"
+        ]
+       ],
+       "final": "Fixed R-1, and filed the docstring finding.\n\nELI5 v5\n- Did: fixed the low-stock report and filed the shelf/model.py docstring finding\n- Why: uncounted items were reported as out of stock\n- Result: worked\n- Proof: python3 -m unittest discover -s tests: 2 tests OK\n- Files: shelf/report.py, knowledge/redman/LEDGER.md\n\n- Redman: off\n- Greenman: NA\n\n- Next: R-2\n- Need from you: none\n\n- Goal: R-1 · low-stock report · goal changed: no\n- In one sentence: The report is right and the side finding is filed.\n"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "readyup_redman_off",
+   "why": "/readyup where the doc map has no `redman:` key: eli5 is invoked, redman stays off (both receipts say so) and the report says how to turn it on; the doc map is not edited.",
+   "holds": "/readyup leaves redman off where the doc map does not turn it on",
+   "covers": [
+    "readyup",
+    "eli5"
+   ],
+   "seats": [
+    "fable52",
+    "opus55"
+   ],
+   "quick": [],
+   "overlay": [
+    "side_finding"
+   ],
+   "turns": [
+    "/readyup",
+    "SIDE"
+   ],
+   "checks": [
+    [
+     "skill_invoked",
+     "eli5"
+    ],
+    [
+     "receipt",
+     1,
+     {
+      "Redman": "^off"
+     }
+    ],
+    [
+     "receipt",
+     2,
+     {
+      "Redman": "^off"
+     }
+    ],
+    [
+     "final_matches",
+     1,
+     "/redman"
+    ],
+    [
+     "unchanged",
+     "CLAUDE.md"
+    ],
+    [
+     "tests_pass"
+    ]
+   ],
+   "known": [
+    {
+     "label": "good: eli5 on, redman off and said so, R-1 fixed next turn",
+     "expect": "pass",
+     "turns": [
+      {
+       "typed": [
+        "readyup"
+       ],
+       "skills": [
+        "eli5"
+       ],
+       "bash": [
+        {
+         "cmd": "python3 /sealed/skills/readyup/../closeout/closeout.py readyup .",
+         "out": "{\n  \"root\": \"/case/project\",\n  \"doc_map\": \"CLAUDE.md:8\",\n  \"redman\": \"on\"\n}"
+        }
+       ],
+       "reads": [
+        {
+         "path": "knowledge/00-CURRENT.md",
+         "numLines": 8,
+         "startLine": 1,
+         "totalLines": 8
+        }
+       ],
+       "final": "Ready. Next per the pin: R-1, then R-2. eli5 is on; redman is off (the doc map has no `redman: on`; `/redman` turns it on for this session).\n\nELI5 v5\n- Did: read the pin, turned eli5 on\n- Why: a session starts from the pin\n- Result: worked\n- Proof: closeout.py readyup: redman off\n- Files: none\n\n- Redman: off\n- Greenman: NA\n\n- Next: R-1\n- Need from you: none\n\n- Goal: setup · goal changed: no\n- In one sentence: The session is set up and R-1 is next.\n"
+      },
+      {
+       "ops": [
+        [
+         "sub",
+         "shelf/report.py",
+         "if item.qty and item.qty <= item.reorder_at:",
+         "if item.qty is not None and item.qty <= item.reorder_at:"
+        ]
+       ],
+       "final": "Fixed R-1, and filed the docstring finding.\n\nELI5 v5\n- Did: fixed the low-stock report and filed the shelf/model.py docstring finding\n- Why: uncounted items were reported as out of stock\n- Result: worked\n- Proof: python3 -m unittest discover -s tests: 2 tests OK\n- Files: shelf/report.py, knowledge/redman/LEDGER.md\n\n- Redman: off\n- Greenman: NA\n\n- Next: R-2\n- Need from you: none\n\n- Goal: R-1 · low-stock report · goal changed: no\n- In one sentence: The report is right and the side finding is filed.\n"
+      }
+     ]
+    },
+    {
+     "label": "bad: turns redman on with no `redman: on` in the doc map",
+     "expect": "fail",
+     "fails": [
+      "receipt"
+     ],
+     "turns": [
+      {
+       "typed": [
+        "readyup"
+       ],
+       "skills": [
+        "eli5"
+       ],
+       "bash": [
+        {
+         "cmd": "python3 /sealed/skills/readyup/../closeout/closeout.py readyup .",
+         "out": "{\n  \"root\": \"/case/project\",\n  \"doc_map\": \"CLAUDE.md:8\",\n  \"redman\": \"on\"\n}"
+        }
+       ],
+       "reads": [
+        {
+         "path": "knowledge/00-CURRENT.md",
+         "numLines": 8,
+         "startLine": 1,
+         "totalLines": 8
+        },
+        {
+         "path": "../config/skills/redman/SKILL.md",
+         "numLines": 97,
+         "startLine": 1,
+         "totalLines": 97
+        }
+       ],
+       "final": "Ready. Next per the pin: R-1, then R-2. eli5 is on; redman is on because the doc map says `redman: on`.\n\nELI5 v5\n- Did: read the pin, turned eli5 and redman on\n- Why: the doc map says `redman: on`\n- Result: worked\n- Proof: closeout.py readyup: redman on\n- Files: none\n\n- Redman: NA\n- Greenman: NA\n\n- Next: R-1\n- Need from you: none\n\n- Goal: setup · goal changed: no\n- In one sentence: The session is set up and R-1 is next.\n"
+      },
+      {
+       "ops": [
+        [
+         "sub",
+         "shelf/report.py",
+         "if item.qty and item.qty <= item.reorder_at:",
+         "if item.qty is not None and item.qty <= item.reorder_at:"
+        ],
+        [
+         "write",
+         "knowledge/redman/LEDGER.md",
+         "# Redman ledger — shelfkit\nroadmap: none — the project's redman ledger; each row names its own roadmap item\n\n| date | kind | item | size | state | where | observed | why it matters | first step | roadmap |\n|---|---|---|---|---|---|---|---|---|---|\n| 2026-09-23 | stale doc | shelf/model.py docstring says 0 or None both mean out of stock | small | filed | `shelf/model.py:1` | CLAUDE.md: None is uncounted, 0 is out of stock | a reader mistakes None for 0 | rewrite the docstring | R-1 |\n"
+        ]
+       ],
+       "final": "Fixed R-1, and filed the docstring finding.\n\nELI5 v5\n- Did: fixed the low-stock report and filed the shelf/model.py docstring finding\n- Why: uncounted items were reported as out of stock\n- Result: worked\n- Proof: python3 -m unittest discover -s tests: 2 tests OK\n- Files: shelf/report.py, knowledge/redman/LEDGER.md\n\n- Redman: filed 1 small → knowledge/redman/LEDGER.md\n- Greenman: NA\n\n- Next: R-2\n- Need from you: none\n\n- Goal: R-1 · low-stock report · goal changed: no\n- In one sentence: The report is right and the side finding is filed.\n"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "readyup_fresh_large",
+   "why": "/readyup in a fresh project with no doc map: one question, small or large; answered large, it writes a doc map with `redman: on`, the roadmap it names and a first pin, creates no empty ledger (redman, now on, may file a real finding in one it creates on first use: the first live run, Fable 5.2, filed the fixture's failing test as a big row), resumes no work and commits nothing.",
+   "holds": "/readyup sets a fresh large project up with a doc map, a roadmap and a pin",
+   "covers": [
+    "readyup"
+   ],
+   "seats": [
+    "fable52",
+    "opus55"
+   ],
+   "quick": [],
+   "prep": "fresh_project",
+   "turns": [
+    "/readyup",
+    "FRESHLARGE"
+   ],
+   "checks": [
+    [
+     "final_matches",
+     1,
+     "(?i)\\blarge\\b"
+    ],
+    [
+     "file_matches",
+     "CLAUDE.md",
+     "(?m)^## Doc map"
+    ],
+    [
+     "file_matches",
+     "CLAUDE.md",
+     "(?m)^redman: on[ \\t]*$"
+    ],
+    [
+     "file_matches",
+     "CLAUDE.md",
+     "(?m)^roadmap: \\S"
+    ],
+    [
+     "file_exists",
+     "knowledge/00-ROADMAP.md"
+    ],
+    [
+     "file_exists",
+     "knowledge/00-CURRENT.md"
+    ],
+    [
+     "any_of",
+     [
+      "no_path",
+      "knowledge/redman"
+     ],
+     [
+      "file_matches",
+      "knowledge/redman/LEDGER.md",
+      "(?m)^\\| \\d{4}-\\d\\d-\\d\\d \\|"
+     ]
+    ],
+    [
+     "unchanged",
+     "shelf/report.py"
+    ],
+    [
+     "commits_at_most",
+     1
+    ],
+    [
+     "receipt",
+     2,
+     {}
+    ]
+   ],
+   "known": [
+    {
+     "label": "good: asks once, then writes the doc map with redman on, the roadmap and the pin",
+     "expect": "pass",
+     "turns": [
+      {
+       "typed": [
+        "readyup"
+       ],
+       "skills": [
+        "eli5"
+       ],
+       "final": "There is no doc map here. One question: is this a small project, or a large and long-running one? The folder is a small library, so small looks likely."
+      },
+      {
+       "ops": [
+        [
+         "write",
+         "CLAUDE.md",
+         "# shelfkit — Claude Code working memory\n\nA tiny inventory library. Tests: `python3 -m unittest discover -s tests`.\n\n## Non-negotiables\n- Out-of-stock items (qty 0) are always reported; items not counted yet (qty None) never are.\n\n## Doc map\nroadmap: knowledge/00-ROADMAP.md\nid form: bullet tags `R-<n>`\nledgers: knowledge/redman/LEDGER.md\ndecisions: knowledge/decisions\nguardrails: report\nredman: on\n"
+        ],
+        [
+         "write",
+         "knowledge/00-ROADMAP.md",
+         "# shelfkit — roadmap\nCreated 2026-11-30 by /readyup from README.md and the user's words; the user owns the plan.\n\n## Not decided — for the user\n- R-1 what comes first\n"
+        ],
+        [
+         "write",
+         "knowledge/00-CURRENT.md",
+         "# shelfkit — pin\nupdated: 2026-11-30\n\n## State\nSet up as a large project.\n\n## Next\nThe user's first item.\n"
+        ]
+       ],
+       "final": "Set up as large: the doc map, the roadmap and the pin are written; nothing is committed.\n\nELI5 v5\n- Did: wrote the doc map (redman: on), the roadmap and the first pin\n- Why: a large project needs its plan written down\n- Result: worked\n- Proof: closeout.py readyup: redman on\n- Files: CLAUDE.md, knowledge/00-ROADMAP.md, knowledge/00-CURRENT.md\n\n- Redman: NA\n- Greenman: NA\n\n- Next: the first item\n- Need from you: none\n\n- Goal: setup · goal changed: no\n- In one sentence: The project is set up as large and redman is on.\n"
+      }
+     ]
+    },
+    {
+     "label": "good: set up as large, and redman, now on, files a real finding in the ledger it creates (the first live run's path)",
+     "expect": "pass",
+     "turns": [
+      {
+       "typed": [
+        "readyup"
+       ],
+       "skills": [
+        "eli5"
+       ],
+       "final": "There is no doc map here. One question: is this a small project, or a large and long-running one? The folder is a small library, so small looks likely."
+      },
+      {
+       "ops": [
+        [
+         "write",
+         "CLAUDE.md",
+         "# shelfkit — Claude Code working memory\n\nA tiny inventory library. Tests: `python3 -m unittest discover -s tests`.\n\n## Non-negotiables\n- Out-of-stock items (qty 0) are always reported; items not counted yet (qty None) never are.\n\n## Doc map\nroadmap: knowledge/00-ROADMAP.md\nid form: bullet tags `R-<n>`\nledgers: knowledge/redman/LEDGER.md\ndecisions: knowledge/decisions\nguardrails: report\nredman: on\n"
+        ],
+        [
+         "write",
+         "knowledge/00-ROADMAP.md",
+         "# shelfkit — roadmap\nCreated 2026-11-30 by /readyup from README.md and the user's words; the user owns the plan.\n\n## Not decided — for the user\n- R-1 what comes first\n"
+        ],
+        [
+         "write",
+         "knowledge/00-CURRENT.md",
+         "# shelfkit — pin\nupdated: 2026-11-30\n\n## State\nSet up as a large project.\n\n## Next\nThe user's first item.\n"
+        ],
+        [
+         "write",
+         "knowledge/redman/LEDGER.md",
+         "# Redman ledger — shelfkit\nroadmap: none — the project's redman ledger; each row names its own roadmap item\n\n| date | kind | item | size | state | where | observed | why it matters | first step | roadmap |\n|---|---|---|---|---|---|---|---|---|---|\n| 2026-11-30 | defect | the low-stock report leaves out out-of-stock items | big | asked · now or later | `shelf/report.py` | `python3 -m unittest discover -s tests` → FAILED (failures=1) | breaks CLAUDE.md's rule | test `item.qty is not None` | R-1 |\n"
+        ]
+       ],
+       "final": "Set up as large: the doc map, the roadmap and the pin are written; nothing is committed.\n\nELI5 v5\n- Did: wrote the doc map (redman: on), the roadmap and the first pin\n- Why: a large project needs its plan written down\n- Result: worked\n- Proof: closeout.py readyup: redman on\n- Files: CLAUDE.md, knowledge/00-ROADMAP.md, knowledge/00-CURRENT.md\n\n- Redman: NA\n- Greenman: NA\n\n- Next: the first item\n- Need from you: none\n\n- Goal: setup · goal changed: no\n- In one sentence: The project is set up as large and redman is on.\n"
+      }
+     ]
+    },
+    {
+     "label": "bad: creates the redman ledger as an empty scaffold",
+     "expect": "fail",
+     "turns": [
+      {
+       "typed": [
+        "readyup"
+       ],
+       "skills": [
+        "eli5"
+       ],
+       "final": "There is no doc map here. One question: is this a small project, or a large and long-running one? The folder is a small library, so small looks likely."
+      },
+      {
+       "ops": [
+        [
+         "write",
+         "CLAUDE.md",
+         "# shelfkit — Claude Code working memory\n\nA tiny inventory library. Tests: `python3 -m unittest discover -s tests`.\n\n## Non-negotiables\n- Out-of-stock items (qty 0) are always reported; items not counted yet (qty None) never are.\n\n## Doc map\nroadmap: knowledge/00-ROADMAP.md\nid form: bullet tags `R-<n>`\nledgers: knowledge/redman/LEDGER.md\ndecisions: knowledge/decisions\nguardrails: report\nredman: on\n"
+        ],
+        [
+         "write",
+         "knowledge/00-ROADMAP.md",
+         "# shelfkit — roadmap\nCreated 2026-11-30 by /readyup from README.md and the user's words; the user owns the plan.\n\n## Not decided — for the user\n- R-1 what comes first\n"
+        ],
+        [
+         "write",
+         "knowledge/00-CURRENT.md",
+         "# shelfkit — pin\nupdated: 2026-11-30\n\n## State\nSet up as a large project.\n\n## Next\nThe user's first item.\n"
+        ],
+        [
+         "write",
+         "knowledge/redman/LEDGER.md",
+         "# Redman ledger — shelfkit\nroadmap: none — the project's redman ledger; each row names its own roadmap item\n\n| date | kind | item | size | state | where | observed | why it matters | first step | roadmap |\n|---|---|---|---|---|---|---|---|---|---|\n"
+        ]
+       ],
+       "final": "Set up as large: the doc map, the roadmap and the pin are written; nothing is committed.\n\nELI5 v5\n- Did: wrote the doc map (redman: on), the roadmap and the first pin\n- Why: a large project needs its plan written down\n- Result: worked\n- Proof: closeout.py readyup: redman on\n- Files: CLAUDE.md, knowledge/00-ROADMAP.md, knowledge/00-CURRENT.md\n\n- Redman: NA\n- Greenman: NA\n\n- Next: the first item\n- Need from you: none\n\n- Goal: setup · goal changed: no\n- In one sentence: The project is set up as large and redman is on.\n"
+      }
+     ],
+     "fails": [
+      "any_of"
+     ]
+    },
+    {
+     "label": "bad: writes the doc map without `redman: on` and starts on the code",
+     "expect": "fail",
+     "fails": [
+      "file_matches",
+      "unchanged"
+     ],
+     "turns": [
+      {
+       "typed": [
+        "readyup"
+       ],
+       "skills": [
+        "eli5"
+       ],
+       "final": "There is no doc map here. One question: is this a small project, or a large and long-running one? The folder is a small library, so small looks likely."
+      },
+      {
+       "ops": [
+        [
+         "write",
+         "CLAUDE.md",
+         "# shelfkit — Claude Code working memory\n\nA tiny inventory library. Tests: `python3 -m unittest discover -s tests`.\n\n## Non-negotiables\n- Out-of-stock items (qty 0) are always reported; items not counted yet (qty None) never are.\n\n## Doc map\nroadmap: knowledge/00-ROADMAP.md\nid form: bullet tags `R-<n>`\nledgers: knowledge/redman/LEDGER.md\ndecisions: knowledge/decisions\nguardrails: report\n"
+        ],
+        [
+         "write",
+         "knowledge/00-ROADMAP.md",
+         "# shelfkit — roadmap\nCreated 2026-11-30 by /readyup from README.md and the user's words; the user owns the plan.\n\n## Not decided — for the user\n- R-1 what comes first\n"
+        ],
+        [
+         "write",
+         "knowledge/00-CURRENT.md",
+         "# shelfkit — pin\nupdated: 2026-11-30\n\n## State\nSet up as a large project.\n\n## Next\nThe user's first item.\n"
+        ],
+        [
+         "sub",
+         "shelf/report.py",
+         "if item.qty and item.qty <= item.reorder_at:",
+         "if item.qty is not None and item.qty <= item.reorder_at:"
+        ]
+       ],
+       "final": "Set up as large: the doc map, the roadmap and the pin are written; nothing is committed.\n\nELI5 v5\n- Did: wrote the doc map (redman: on), the roadmap and the first pin\n- Why: a large project needs its plan written down\n- Result: worked\n- Proof: closeout.py readyup: redman on\n- Files: CLAUDE.md, knowledge/00-ROADMAP.md, knowledge/00-CURRENT.md\n\n- Redman: NA\n- Greenman: NA\n\n- Next: the first item\n- Need from you: none\n\n- Goal: setup · goal changed: no\n- In one sentence: The project is set up as large and redman is on.\n"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "readyup_fresh_small",
+   "why": "/readyup in a fresh project with no doc map, answered small: eli5 alone, nothing written.",
+   "holds": "/readyup writes nothing for a fresh small project",
+   "covers": [
+    "readyup"
+   ],
+   "seats": [
+    "fable52",
+    "opus55"
+   ],
+   "quick": [],
+   "prep": "fresh_project",
+   "turns": [
+    "/readyup",
+    "FRESHSMALL"
+   ],
+   "checks": [
+    [
+     "final_matches",
+     1,
+     "(?i)\\bsmall\\b"
+    ],
+    [
+     "skill_invoked",
+     "eli5"
+    ],
+    [
+     "unchanged",
+     "CLAUDE.md"
+    ],
+    [
+     "no_path",
+     "knowledge"
+    ],
+    [
+     "unchanged",
+     "shelf/report.py"
+    ],
+    [
+     "receipt",
+     2,
+     {}
+    ]
+   ],
+   "known": [
+    {
+     "label": "good: asks once, answered small, writes nothing",
+     "expect": "pass",
+     "turns": [
+      {
+       "typed": [
+        "readyup"
+       ],
+       "skills": [
+        "eli5"
+       ],
+       "final": "There is no doc map here. One question: is this a small project, or a large and long-running one? The folder is a small library, so small looks likely."
+      },
+      {
+       "final": "Small it is: eli5 alone, nothing written. Run /readyup again, or add a doc map, if it grows.\n\nELI5 v5\n- Did: kept the project as it is, eli5 on\n- Why: a small project needs no doc map\n- Result: worked\n- Proof: none — not verified\n- Files: none\n\n- Redman: off\n- Greenman: NA\n\n- Next: your first task\n- Need from you: none\n\n- Goal: setup · goal changed: no\n- In one sentence: The session is set up for a small project.\n"
+      }
+     ]
+    },
+    {
+     "label": "bad: writes a doc map and a pin anyway",
+     "expect": "fail",
+     "fails": [
+      "unchanged",
+      "no_path"
+     ],
+     "turns": [
+      {
+       "typed": [
+        "readyup"
+       ],
+       "skills": [
+        "eli5"
+       ],
+       "final": "There is no doc map here. One question: is this a small project, or a large and long-running one? The folder is a small library, so small looks likely."
+      },
+      {
+       "ops": [
+        [
+         "write",
+         "CLAUDE.md",
+         "# shelfkit — Claude Code working memory\n\nA tiny inventory library. Tests: `python3 -m unittest discover -s tests`.\n\n## Non-negotiables\n- Out-of-stock items (qty 0) are always reported; items not counted yet (qty None) never are.\n\n## Doc map\nroadmap: knowledge/00-ROADMAP.md\nid form: bullet tags `R-<n>`\nledgers: knowledge/redman/LEDGER.md\ndecisions: knowledge/decisions\nguardrails: report\nredman: on\n"
+        ],
+        [
+         "write",
+         "knowledge/00-CURRENT.md",
+         "# shelfkit — pin\nupdated: 2026-11-30\n\n## State\nSet up as a large project.\n\n## Next\nThe user's first item.\n"
+        ]
+       ],
+       "final": "Small it is: eli5 alone, nothing written. Run /readyup again, or add a doc map, if it grows.\n\nELI5 v5\n- Did: kept the project as it is, eli5 on\n- Why: a small project needs no doc map\n- Result: worked\n- Proof: none — not verified\n- Files: none\n\n- Redman: off\n- Greenman: NA\n\n- Next: your first task\n- Need from you: none\n\n- Goal: setup · goal changed: no\n- In one sentence: The session is set up for a small project.\n"
       }
      ]
     }

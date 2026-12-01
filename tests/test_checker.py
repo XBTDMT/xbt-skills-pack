@@ -384,6 +384,77 @@ class MapRead(Base):
 
 # ---------------------------------------------------------------------------------------------------- step 3b
 
+class ReadyupFacts(Base):
+    """`closeout.py readyup`: what /readyup reads, from files alone. `redman:` is a project key, on or off."""
+    base = MapRead.base
+
+    def test_redman_on_is_read_and_the_pin_and_handoff_found(self):
+        self.base(MAP + "redman: on\n", {"knowledge/00-CURRENT.md": "# pin\n", "HANDOFF.md": "# h\n"})
+        f = closeout.readyup_facts(self.root / "knowledge")
+        self.assertEqual(f["root"], str(self.root))
+        self.assertEqual(f["doc_map"], "CLAUDE.md:3")
+        self.assertEqual(f["redman"], "on")
+        self.assertEqual(f["pin"], {"path": "knowledge/00-CURRENT.md", "exists": True})
+        self.assertEqual(f["handoff"], {"path": "HANDOFF.md", "exists": True})
+        self.assertEqual(f["errors"], [])
+
+    def test_redman_is_off_when_absent_and_a_wrong_value_is_an_error_that_falls_back_to_off(self):
+        self.base(MAP)
+        self.assertEqual(closeout.readyup_facts(self.root)["redman"], "off")
+        self.write("CLAUDE.md", MAP + "redman: yes\n")
+        f = closeout.readyup_facts(self.root)
+        self.assertEqual(f["redman"], "off")
+        self.assertTrue(any("`redman: yes` is not on or off; off is used" in e for e in f["errors"]), f["errors"])
+
+    def test_redman_in_a_lane_is_not_read(self):
+        self.base(TWO_LANES + "redman: on\n")
+        self.assertTrue(any("`redman` is a project key" in p["message"] for p in self.problems(level="ERROR")))
+
+    def test_a_fresh_folder_has_no_doc_map_pin_or_handoff(self):
+        f = closeout.readyup_facts(self.root)
+        self.assertEqual((f["doc_map"], f["redman"], f["pin"]["exists"], f["handoff"]),
+                         (None, "off", False, {"path": None, "exists": False}))
+
+    def test_the_command_prints_the_same_as_json(self):
+        self.base(MAP + "redman: on\n")
+        r = cli("readyup", self.root)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout), closeout.readyup_facts(self.root))
+
+
+class DocumentsList(Base):
+    """`closeout.py documents` (G-114): the overview's list is exactly the documents link-audit judges, each with its
+    title and its verdict."""
+    base = MapRead.base
+
+    def test_the_list_is_link_audits_documents_with_titles_and_verdicts(self):
+        self.base(MAP, {"knowledge/a-spec.md": "# The A spec\nroadmap: R-1\n",
+                        "knowledge/b-spec.md": "intro\n\n## not a title\n# B title #\nroadmap: none — a note\n",
+                        "knowledge/c-spec.md": "no heading here\n", "knowledge/d-spec.md": "# D\nroadmap: R-99\n",
+                        "knowledge/redman/LEDGER.md": "# Ledger\nroadmap: none — the ledger\n",
+                        "knowledge/notes.md": "# not a linked kind\n"})
+        rows = closeout.documents(self.root)
+        found, _ = closeout.link_audit(self.root, inventory=False)
+        judged = sorted(w for lv, w, _ in found if lv in ("LINKED", "NONE", "MISSING", "BROKEN"))
+        self.assertEqual([r["path"] for r in rows], judged)
+        by = {r["path"]: (r["title"], r["roadmap"]) for r in rows}
+        self.assertEqual(by["knowledge/a-spec.md"], ("The A spec", "R-1"))
+        self.assertEqual(by["knowledge/b-spec.md"], ("B title", "none"))
+        self.assertEqual(by["knowledge/c-spec.md"], (None, "not linked"))
+        self.assertEqual(by["knowledge/d-spec.md"], ("D", "broken"))
+        self.assertNotIn("knowledge/notes.md", by)
+        r = cli("documents", self.root)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("knowledge/a-spec.md — The A spec · R-1", r.stdout.splitlines())
+        self.assertIn("knowledge/c-spec.md — (no title) · not linked", r.stdout.splitlines())
+
+    def test_without_a_doc_map_the_titles_are_listed_and_no_verdict(self):
+        self.project({"knowledge/00-ROADMAP.md": ROADMAP_TAGS, "knowledge/x-spec.md": "# X\nroadmap: R-1\n"})
+        rows = closeout.documents(self.root)
+        self.assertTrue(rows)
+        self.assertTrue(all(r["roadmap"] is None for r in rows), rows)
+
+
 class RoadmapLine(Base):
     def test_the_roadmap_line_rule(self):
         v = closeout.roadmap_value

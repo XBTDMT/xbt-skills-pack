@@ -283,7 +283,8 @@ the pin's state and next action, same words; "Done — <date>" if the whole proj
 figures, each dated; *How it is built* (short); *File directory* — `closeout.py tree --depth 2 --also <files
 you are adding, and the untracked records this pass commits>` in a `<pre>` (past ~60 lines, re-run with `--depth 1`, which collapses each folder to a count;
 never hand-trim the generated block), one-line purpose beside each main entry (tracked files only, so another
-session's untracked work never lands in it); links to the pin and the handoff as relative paths, with the path also
+session's untracked work never lands in it); *Documents* — `closeout.py documents`: each linked document, its title
+and its roadmap item, as a list under the file directory (generated, never hand-trimmed); links to the pin and the handoff as relative paths, with the path also
 written out, so a published copy that cannot resolve them still tells the reader where to look.
 
 ## Audit

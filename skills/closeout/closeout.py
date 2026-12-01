@@ -1972,6 +1972,7 @@ KEYS = {
     "ledgers": {"where": ("project", "lane"), "default": "the default folders"},
     "decisions": {"where": ("project", "lane"), "default": "the default folders"},
     "guardrails": {"where": ("project",), "default": "report"},
+    "redman": {"where": ("project",), "default": "off"},
     "pin": {"where": ("project", "lane"), "default": "knowledge/00-CURRENT.md"},
     "brain": {"where": ("project",), "default": None},
     "overview": {"where": ("project",), "default": None},
@@ -2221,6 +2222,12 @@ def _validate(root, src, kind, name, values, lines, problems, deep=False):
             v = value.strip().lower()
             if v not in ("off", "report", "block"):
                 fall(key, f"`guardrails: {value}` is not off, report or block; report is used")
+                continue
+            out[key] = v
+        elif key == "redman":
+            v = value.strip().lower()
+            if v not in ("on", "off"):
+                fall(key, f"`redman: {value}` is not on or off; off is used")
                 continue
             out[key] = v
         elif key in ("pin", "brain", "overview", "figures", "handoff", "verify"):
@@ -3259,6 +3266,25 @@ def untracked_records(root, paths, base=None):
             if p.resolve().relative_to(root).as_posix() not in tracked]
 
 
+def readyup_facts(folder):
+    """What /readyup reads to set a session up: the project's root, whether it has a doc map (and where), `redman:` as
+    validated (off when absent or wrong), the pin and the handoff with whether each exists, and the doc map's ERROR
+    lines. Reads files only: no git walk beyond the root, no link audit, so it answers in well under a second."""
+    root = project_root(folder)
+    m = load_doc_map(root)
+    dm = dict(m["project"]) if m["heading"] else {}
+    pin = dm.get("pin") or PIN_DEFAULT
+    handoff = declared_handoff(root)
+    return {
+        "root": str(root),
+        "doc_map": f'{m["source"]}:{m["heading_line"]}' if m["heading"] else None,
+        "redman": dm.get("redman") if dm.get("redman") in ("on", "off") else "off",
+        "pin": {"path": pin, "exists": (root / pin).is_file()},
+        "handoff": {"path": handoff, "exists": bool(handoff) and (root / handoff).is_file()},
+        "errors": [f'{p["where"]}  {p["message"]}' for p in m["problems"] if p["level"] == "ERROR"],
+    }
+
+
 def guardrails_mode(dm):
     """`guardrails:` in the doc map, as validated: off, report (the default, and what a wrong value falls back to) or
     block (the commit gate refuses)."""
@@ -4061,6 +4087,32 @@ def link_audit(folder, strict=False, inventory=True, today=None, lane=None):
     return out, counts
 
 
+TITLE_RE = re.compile(r"^#[ \t]+(\S.*?)[ \t#]*$")
+
+
+def documents(folder):
+    """The overview's documents list: every document the link check judges (a linked kind, not exempt, not the
+    roadmap, pin or inventory), sorted, each with its title line (the first `# ` heading in its first 40 lines, else
+    None) and, where the project has a doc map and a roadmap, its verdict: the ids it names, `none`, `not linked` or
+    `broken`. A list, not a file: the overview is the one place it is written."""
+    root = project_root(folder)
+    ctx = link_context(root)
+    linked = bool(ctx["map"]) and bool(ctx["lanes"][0]["roadmap"])
+    rows = []
+    for rel in sorted(expand(root, ctx["kinds"])):
+        if rel in ctx["never"] or kind_match(rel, ctx["exempt"]) or re.search(r"(^|/)UNLINKED-\d{4}-\d\d-\d\d\.md$", rel):
+            continue
+        text = (root / rel).read_text(encoding="utf-8", errors="replace")
+        title = next((m.group(1) for line in text.splitlines()[:40] for m in [TITLE_RE.match(line)] if m), None)
+        roadmap = None
+        if linked:
+            hit = judge(ctx, rel, text)
+            roadmap = {"LINKED": hit[1].split(" (")[0] if hit else None, "NONE": "none", "MISSING": "not linked",
+                       "BROKEN": "broken"}.get(hit[0]) if hit else None
+        rows.append({"path": rel, "title": title, "roadmap": roadmap})
+    return rows
+
+
 # ---------------------------------------------------------------------------------------------------- receipts
 
 RECEIPT_TITLE_RE = re.compile(r"^ELI5(?: v\d+)?\s*$")
@@ -4302,6 +4354,10 @@ def main(argv=None):
     g.add_argument("--write", action="store_true", help="rewrite span contents and marked tables; no other byte")
     a.add_argument("--public-tree", help="compute the public/ documents' commands and mentions in this built tree")
     a = sub.add_parser("gate-registrations", help="every repository where the config hook is still registered; exit 1 while any is")
+    a = sub.add_parser("documents", help="the overview's documents list: each linked document, its title and roadmap "
+                       "item"); a.add_argument("folder", nargs="?", default=".")
+    a = sub.add_parser("readyup", help="what /readyup reads, as JSON: the doc map, redman on or off, the pin and the "
+                       "handoff"); a.add_argument("folder", nargs="?", default=".")
     a = sub.add_parser("doc-map", help="the doc map as the checker reads it: lanes, patterns, problems; exit 1 on an error"); a.add_argument("folder", nargs="?", default=".")
     a.add_argument("--lane", help="only this lane")
     a = sub.add_parser("verify", help="the doc map's `verify:` declaration: its check command and targets, or its problems; "
@@ -4375,6 +4431,13 @@ def main(argv=None):
             skips[name.strip()] = reason.strip()
         # the project is the folder's project root, as the end-of-turn hold reads it, so paths and records agree
         return verify_report(project_root(args.folder), args.lane, args.changed, args.tier, args.run, args.since, skips)
+    elif args.cmd == "documents":
+        for d in documents(args.folder):
+            print(f"{d['path']} — {d['title'] or '(no title)'}" + (f" · {d['roadmap']}" if d["roadmap"] else ""))
+        return 0
+    elif args.cmd == "readyup":
+        print(json.dumps(readyup_facts(args.folder), indent=2))
+        return 0
     elif args.cmd == "doc-map":
         text, code = doc_map_report(args.folder, args.lane)
         print(text)

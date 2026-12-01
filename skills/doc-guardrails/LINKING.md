@@ -124,6 +124,7 @@ The keys (the checker's own table; a test holds the two equal):
 | `ledgers` | project; lane | files or folders | an entry that is not a path: reported; one not created yet: a note |
 | `decisions` | project; lane | one folder | a file: reported, the defaults used; two: reported, the first used; not created yet: a note |
 | `guardrails` | project | `off`, `report` or `block` | reported; `report` used |
+| `redman` | project | `on` or `off`: `/readyup` turns redman on for the session where it is `on` | reported; `off` used |
 | `gate` | project | `config-hook` | reported; not read |
 | `pin` | project; lane | one file | not in this checkout: a warning |
 | `brain`, `overview` | project | one file | not in this checkout: a warning |
