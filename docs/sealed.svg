@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1026" width="1200" height="1026" role="img" aria-labelledby="st sd">
+<title id="st">The second sealed set: eight tasks whose misses nobody has read, each setup run three times</title>
+<desc id="sd">A dot and bar chart of 12 runs in 4 rows on the eight tasks of the second sealed set: correctness as dots, three per row, cost as bars. Fable 5.2 low: Fable 5.2 low on the Fable 5.2 page of 14 November: 98.2 at $16.90, 96.4 at $16.90, 97.0 at $18.38. Fable 5.2 low without a page: 93.3 at $13.01, 89.9 at $13.20, 90.0 at $14.31. Opus 5.5 medium: Opus 5.5 medium on the Opus 5.5 page of 13 November: 94.3 at $7.80, 97.5 at $7.99, 97.9 at $7.99. Opus 5.5 medium without a page: 90.5 at $7.17, 93.0 at $7.57, 91.6 at $8.23. Correctness and cost of four setups, one fresh session per task: twice on 16 November, hours apart, and once more on 15 December. Each row's three marks are its three runs, top to bottom in that order. Hollow: without a page; filled: the page that shipped for that model. Read by the rules set before the runs. The two November runs together: Fable 5.2's page is better, just past the 5-point rule (+5.7), and Opus 5.5's level within noise (+4.2). On 15 December alone, by the same-day rule: Fable 5.2's better (+6.9), Opus 5.5's better (+6.2). No rule was set for the three runs together; in all of them, every page run is above every run of its model without a page. The set is sealed: its scorer saves a task's score, never which check failed, and nobody has read why a run lost points. Without a page the runs of 15 December average 90.8, between the 88 that would have met the headroom bar set beforehand and the 93 that would have failed it: little room, as in November. The largest gap between two runs of one setup is 3.5, inside the 5-point rule.</desc>
+<style>
+:root { --bg:#fbfaf7; --ink:#1d1d1f; --muted:#5c5c63; --line:#8e8b84; --grid:#e9e6df; --hi:#d2daf1; --opus:#1c6ce5; --o55:#4b1f86; --fable:#7c052c; --sonnet:#926411; --s55:#00665a; --gain:#0f5f8a; --loss:#a3360a; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg:#16171a; --ink:#ececef; --muted:#a6a6ae; --line:#6e7078; --grid:#2a2c31; --hi:#2d3550; --opus:#8783eb; --o55:#d5befe; --fable:#ffbcc9; --sonnet:#c98a16; --s55:#229278; --gain:#7cc4f2; --loss:#ff9a6b; }
+}
+:root[data-theme="dark"] { --bg:#16171a; --ink:#ececef; --muted:#a6a6ae; --line:#6e7078; --grid:#2a2c31; --hi:#2d3550; --opus:#8783eb; --o55:#d5befe; --fable:#ffbcc9; --sonnet:#c98a16; --s55:#229278; --gain:#7cc4f2; --loss:#ff9a6b; }
+text { font-family: -apple-system, BlinkMacSystemFont, Helvetica, Arial, "Liberation Sans", sans-serif; fill: var(--ink); }
+.bg { fill: var(--bg); } .grid { stroke: var(--grid); stroke-width: 1; } .axis { stroke: var(--line); stroke-width: 1.5; }
+.halo { paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
+.h{font-size:25px;font-weight:700;letter-spacing:-0.2px;} .h2{font-size:21px;font-weight:700;} .sub{font-size:17.5px;font-weight:400;fill:var(--muted);} .name{font-size:17.5px;font-weight:650;} .delta{font-size:16.5px;font-weight:400;fill:var(--muted);} .note{font-size:16.5px;font-weight:400;fill:var(--muted);} .tick{font-size:16.5px;font-weight:400;font-family:ui-monospace, SFMono-Regular, Menlo, "DejaVu Sans Mono", "Courier New", monospace;fill:var(--muted);} .axlabel{font-size:16.5px;font-weight:400;font-family:ui-monospace, SFMono-Regular, Menlo, "DejaVu Sans Mono", "Courier New", monospace;fill:var(--muted);} .legend{font-size:16.5px;font-weight:400;} .num{font-size:16.5px;font-weight:400;font-family:ui-monospace, SFMono-Regular, Menlo, "DejaVu Sans Mono", "Courier New", monospace;} .cost{font-size:16.5px;font-weight:400;font-family:ui-monospace, SFMono-Regular, Menlo, "DejaVu Sans Mono", "Courier New", monospace;fill:var(--muted);} .grp{font-size:16.5px;font-weight:700;fill:var(--muted);letter-spacing:0.5px;text-transform:uppercase;} .seat{font-size:16.5px;font-weight:650;font-family:ui-monospace, SFMono-Regular, Menlo, "DejaVu Sans Mono", "Courier New", monospace;} .out{font-size:16.5px;font-weight:650;} .small{font-size:16.5px;font-weight:400;fill:var(--muted);} .th{font-size:17px;font-weight:650;} .thm{font-size:16.5px;font-weight:400;fill:var(--muted);} .td{font-size:17px;font-weight:400;} .tdn{font-size:17px;font-weight:400;font-family:ui-monospace, SFMono-Regular, Menlo, "DejaVu Sans Mono", "Courier New", monospace;} .tdg{font-size:17px;font-weight:700;font-family:ui-monospace, SFMono-Regular, Menlo, "DejaVu Sans Mono", "Courier New", monospace;} .tdl{font-size:17px;font-weight:700;font-family:ui-monospace, SFMono-Regular, Menlo, "DejaVu Sans Mono", "Courier New", monospace;font-style:italic;} .arw{font-family:-apple-system, BlinkMacSystemFont, Helvetica, Arial, "Liberation Sans", sans-serif;}
+</style>
+<rect class="bg" x="0" y="0" width="1200" height="1026" rx="14"/>
+<line class="grid" x1="1100.0" x2="1100.0" y1="309.9" y2="841.9"/>
+<line class="grid" x1="1037.5" x2="1037.5" y1="309.9" y2="841.9"/>
+<line class="grid" x1="975.0" x2="975.0" y1="309.9" y2="841.9"/>
+<line class="grid" x1="912.5" x2="912.5" y1="309.9" y2="841.9"/>
+<line class="grid" x1="850.0" x2="850.0" y1="309.9" y2="841.9"/>
+<line class="grid" x1="740.0" x2="740.0" y1="309.9" y2="841.9"/>
+<line class="grid" x1="701.4" x2="701.4" y1="309.9" y2="841.9"/>
+<line class="grid" x1="662.9" x2="662.9" y1="309.9" y2="841.9"/>
+<line class="grid" x1="624.3" x2="624.3" y1="309.9" y2="841.9"/>
+<line class="grid" x1="585.7" x2="585.7" y1="309.9" y2="841.9"/>
+<line class="grid" x1="547.1" x2="547.1" y1="309.9" y2="841.9"/>
+<line class="grid" x1="508.6" x2="508.6" y1="309.9" y2="841.9"/>
+<line class="grid" x1="470.0" x2="470.0" y1="309.9" y2="841.9"/>
+<text class="h" x="50.0" y="52.0">The second sealed set: eight tasks whose misses nobody has read, each</text>
+<text class="h" x="50.0" y="86.5">setup run three times</text>
+<text class="sub" x="50.0" y="118.5">Correctness and cost of four setups, one fresh session per task: twice on 16 November, hours apart, and once more on 15 December. Each</text>
+<text class="sub" x="50.0" y="142.6">row's three marks are its three runs, top to bottom in that order. Hollow: without a page; filled: the page that shipped for that model.</text>
+<text class="sub" x="50.0" y="169.7">Read by the rules set before the runs. The two November runs together: Fable 5.2's page is better, just past the 5-point rule (+5.7), and</text>
+<text class="sub" x="50.0" y="193.8">Opus 5.5's level within noise (+4.2). On 15 December alone, by the same-day rule: Fable 5.2's better (+6.9), Opus 5.5's better (+6.2). No</text>
+<text class="sub" x="50.0" y="217.9">rule was set for the three runs together; in all of them, every page run is above every run of its model without a page.</text>
+<text class="axlabel" x="470.0" y="273.9">correctness</text>
+<text class="axlabel" x="762.0" y="273.9">scores</text>
+<text class="axlabel" x="850.0" y="273.9">cost</text>
+<text class="tick" x="470.0" y="299.9" text-anchor="middle">86</text>
+<text class="tick" x="547.1" y="299.9" text-anchor="middle">90</text>
+<text class="tick" x="624.3" y="299.9" text-anchor="middle">94</text>
+<text class="tick" x="701.4" y="299.9" text-anchor="middle">98</text>
+<text class="tick" x="850.0" y="299.9" text-anchor="middle">$0</text>
+<text class="tick" x="975.0" y="299.9" text-anchor="middle">$10</text>
+<text class="tick" x="1100.0" y="299.9" text-anchor="middle">$20</text>
+<text class="grp halo" x="50.0" y="339.9">Fable 5.2 low</text>
+<text class="name" x="50.0" y="375.9">Fable 5.2 low</text>
+<text class="small" x="50.0" y="396.9">the Fable 5.2 page of 14 November</text>
+<circle cx="705.5" cy="379.9" r="7.5" data-v="98.2100" style="fill:var(--fable);stroke:var(--bg);stroke-width:1.5"/>
+<circle cx="670.8" cy="400.4" r="7.5" data-v="96.4100" style="fill:var(--fable);stroke:var(--bg);stroke-width:1.5"/>
+<circle cx="681.4" cy="420.9" r="7.5" data-v="96.9600" style="fill:var(--fable);stroke:var(--bg);stroke-width:1.5"/>
+<text class="num" x="762.0" y="384.9">98.2</text>
+<text class="num" x="762.0" y="405.4">96.4</text>
+<text class="num" x="762.0" y="425.9">97.0</text>
+<rect x="850" y="375.9" width="211.2" height="8" rx="2" style="fill:var(--fable)"/>
+<rect x="850" y="396.4" width="211.2" height="8" rx="2" style="fill:var(--fable)"/>
+<rect x="850" y="416.9" width="229.8" height="8" rx="2" style="fill:var(--fable)"/>
+<text class="cost halo" x="850.0" y="446.9">$16.90, $16.90, $18.38</text>
+<text class="name" x="50.0" y="484.9">Fable 5.2 low</text>
+<text class="small" x="50.0" y="505.9">without a page</text>
+<circle class="casing" cx="611.6" cy="488.9" r="10.2" style="fill:var(--bg)"/><circle cx="611.6" cy="488.9" r="7.5" data-v="93.3400" style="fill:var(--bg);stroke:var(--fable);stroke-width:2.5"/>
+<circle class="casing" cx="544.4" cy="509.4" r="10.2" style="fill:var(--bg)"/><circle cx="544.4" cy="509.4" r="7.5" data-v="89.8600" style="fill:var(--bg);stroke:var(--fable);stroke-width:2.5"/>
+<circle class="casing" cx="547.9" cy="529.9" r="10.2" style="fill:var(--bg)"/><circle cx="547.9" cy="529.9" r="7.5" data-v="90.0400" style="fill:var(--bg);stroke:var(--fable);stroke-width:2.5"/>
+<text class="num" x="762.0" y="493.9">93.3</text>
+<text class="num" x="762.0" y="514.4">89.9</text>
+<text class="num" x="762.0" y="534.9">90.0</text>
+<rect x="850" y="484.9" width="162.6" height="8" rx="2" style="fill:var(--bg);stroke:var(--fable);stroke-width:2"/>
+<rect x="850" y="505.4" width="165.0" height="8" rx="2" style="fill:var(--bg);stroke:var(--fable);stroke-width:2"/>
+<rect x="850" y="525.9" width="178.9" height="8" rx="2" style="fill:var(--bg);stroke:var(--fable);stroke-width:2"/>
+<text class="cost halo" x="850.0" y="555.9">$13.01, $13.20, $14.31</text>
+<line class="grid" x1="50" x2="1150" y1="575.9" y2="575.9"/>
+<text class="grp halo" x="50.0" y="605.9">Opus 5.5 medium</text>
+<text class="name" x="50.0" y="641.9">Opus 5.5 medium</text>
+<text class="small" x="50.0" y="662.9">the Opus 5.5 page of 13 November</text>
+<circle cx="630.8" cy="645.9" r="7.5" data-v="94.3400" style="fill:var(--o55);stroke:var(--bg);stroke-width:1.5"/>
+<circle cx="691.8" cy="666.4" r="7.5" data-v="97.5000" style="fill:var(--o55);stroke:var(--bg);stroke-width:1.5"/>
+<circle cx="698.7" cy="686.9" r="7.5" data-v="97.8600" style="fill:var(--o55);stroke:var(--bg);stroke-width:1.5"/>
+<text class="num" x="762.0" y="650.9">94.3</text>
+<text class="num" x="762.0" y="671.4">97.5</text>
+<text class="num" x="762.0" y="691.9">97.9</text>
+<rect x="850" y="641.9" width="97.5" height="8" rx="2" style="fill:var(--o55)"/>
+<rect x="850" y="662.4" width="99.9" height="8" rx="2" style="fill:var(--o55)"/>
+<rect x="850" y="682.9" width="99.9" height="8" rx="2" style="fill:var(--o55)"/>
+<text class="cost halo" x="850.0" y="712.9">$7.80, $7.99, $7.99</text>
+<text class="name" x="50.0" y="750.9">Opus 5.5 medium</text>
+<text class="small" x="50.0" y="771.9">without a page</text>
+<circle class="casing" cx="557.0" cy="754.9" r="10.2" style="fill:var(--bg)"/><circle cx="557.0" cy="754.9" r="7.5" data-v="90.5100" style="fill:var(--bg);stroke:var(--o55);stroke-width:2.5"/>
+<circle class="casing" cx="604.6" cy="775.4" r="10.2" style="fill:var(--bg)"/><circle cx="604.6" cy="775.4" r="7.5" data-v="92.9800" style="fill:var(--bg);stroke:var(--o55);stroke-width:2.5"/>
+<circle class="casing" cx="578.8" cy="795.9" r="10.2" style="fill:var(--bg)"/><circle cx="578.8" cy="795.9" r="7.5" data-v="91.6400" style="fill:var(--bg);stroke:var(--o55);stroke-width:2.5"/>
+<text class="num" x="762.0" y="759.9">90.5</text>
+<text class="num" x="762.0" y="780.4">93.0</text>
+<text class="num" x="762.0" y="800.9">91.6</text>
+<rect x="850" y="750.9" width="89.6" height="8" rx="2" style="fill:var(--bg);stroke:var(--o55);stroke-width:2"/>
+<rect x="850" y="771.4" width="94.6" height="8" rx="2" style="fill:var(--bg);stroke:var(--o55);stroke-width:2"/>
+<rect x="850" y="791.9" width="102.9" height="8" rx="2" style="fill:var(--bg);stroke:var(--o55);stroke-width:2"/>
+<text class="cost halo" x="850.0" y="821.9">$7.17, $7.57, $8.23</text>
+<line class="grid" x1="50" x2="1150" y1="841.9" y2="841.9"/>
+<text class="tick" x="470.0" y="865.9" text-anchor="middle">86</text>
+<text class="tick" x="547.1" y="865.9" text-anchor="middle">90</text>
+<text class="tick" x="624.3" y="865.9" text-anchor="middle">94</text>
+<text class="tick" x="701.4" y="865.9" text-anchor="middle">98</text>
+<text class="tick" x="850.0" y="865.9" text-anchor="middle">$0</text>
+<text class="tick" x="975.0" y="865.9" text-anchor="middle">$10</text>
+<text class="tick" x="1100.0" y="865.9" text-anchor="middle">$20</text>
+<circle class="casing" cx="62.5" cy="912.5" r="9.2" style="fill:var(--bg)"/><circle cx="62.5" cy="912.5" r="6.5" style="fill:var(--bg);stroke:var(--ink);stroke-width:2.5"/>
+<text class="legend" x="77.0" y="917.9">without a page</text>
+<circle cx="232.9" cy="912.5" r="6.5" style="fill:var(--ink);stroke:var(--bg);stroke-width:1.5"/>
+<text class="legend" x="247.4" y="917.9">the page that shipped for that model</text>
+<circle cx="583.7" cy="912.5" r="6.5" style="fill:var(--o55);stroke:var(--bg);stroke-width:1.5"/>
+<text class="legend" x="598.2" y="917.9">Opus 5.5</text>
+<circle cx="707.7" cy="912.5" r="6.5" style="fill:var(--fable);stroke:var(--bg);stroke-width:1.5"/>
+<text class="legend" x="722.2" y="917.9">Fable</text>
+<text class="note" x="50.0" y="949.9">The set is sealed: its scorer saves a task's score, never which check failed, and nobody has read why a run lost points. Without a page the runs of</text>
+<text class="note" x="50.0" y="972.7">15 December average 90.8, between the 88 that would have met the headroom bar set beforehand and the 93 that would have failed it: little room,</text>
+<text class="note" x="50.0" y="995.5">as in November. The largest gap between two runs of one setup is 3.5, inside the 5-point rule.</text>
+</svg>

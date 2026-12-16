@@ -50,7 +50,7 @@ Two things, measured separately, and neither is a claim that your finished work 
 
 | | |
 |---|---|
-| **The skills** | <!-- fig:eval.scenarios -->35<!-- /fig --> scenarios · <!-- fig:eval.sessions -->65<!-- /fig --> graded sessions · <!-- fig:eval.checks -->261<!-- /fig --> checks · last full run **<!-- fig:run.full.result -->64/65<!-- /fig -->** (<!-- fig:run.full.date -->2026-11-30<!-- /fig -->; Fable 5.2 and Claude Opus 5.5) · behaviour failures in <!-- fig:eval.early.pairs -->4<!-- /fig --> scenario-and-seat pairs caught by the full and quick runs before the first public release in mid-September, sessions given another model's doctrine page left out (the targeted reruns of those days failed <!-- fig:eval.early.targeted_pairs -->2<!-- /fig --> more), named on the evidence page, and every failure of a full, quick or seat run since in the evidence page's run table |
+| **The skills** | <!-- fig:eval.scenarios -->36<!-- /fig --> scenarios · <!-- fig:eval.sessions -->67<!-- /fig --> graded sessions · <!-- fig:eval.checks -->279<!-- /fig --> checks · last full run **<!-- fig:run.full.result -->63/67<!-- /fig -->** (<!-- fig:run.full.date -->2026-12-15<!-- /fig -->; Fable 5.2 and Claude Opus 5.5) · behaviour failures in <!-- fig:eval.early.pairs -->4<!-- /fig --> scenario-and-seat pairs caught by the full and quick runs before the first public release in mid-September, sessions given another model's doctrine page left out (the targeted reruns of those days failed <!-- fig:eval.early.targeted_pairs -->2<!-- /fig --> more), named on the evidence page, and every failure of a full, quick or seat run since in the evidence page's run table |
 | **The doctrine layer** *(optional)* | the nine-task set: <!-- fig:doctrine.configurations -->11<!-- /fig --> configurations (a model at one effort), each run **with a doctrine page and without** (its own page; for Sonnet 5 the Opus 5 page the loader gives it; for Sonnet 5.5 the Opus 5.5 page of 29 September, which the loader does not give it), <!-- fig:doctrine.overview_runs -->29<!-- /fig --> runs on the correctness-and-cost chart and <!-- fig:doctrine.nine.runs_total -->57<!-- /fig --> nine-task runs in all · the held-out set: eight tasks no page was written from, <!-- fig:doctrine.heldout_runs -->24<!-- /fig --> runs: the 29 September, 7 October and 19 October page revisions each against the page it replaced, Opus 5.5 medium on the 29 September page with no control run, and Sonnet 5.5 with the Opus 5.5 page and without one |
 
 Graded sessions are real Claude Code sessions in real (small) repositories, checked in code — files that must exist
@@ -154,9 +154,10 @@ hallucination at the token level. The full method, every run, and what is still 
   frozen and committed before any paid run. The one miss the harder set still caught on both models, a final
   message that did not name every file the change touched, became one sentence on three pages, measured on the
   sealed half and promoted the same day. That sealed half was then read, so a second sealed set of eight tasks was
-  built on 16 November and each setup run twice: Fable 5.2 low scored <!-- fig:doctrine.h4.mean.fable52_page -->97.3<!-- /fig --> with its page against <!-- fig:doctrine.h4.mean.fable52_bare -->91.6<!-- /fig -->
+  built on 16 November and each setup run twice that day: Fable 5.2 low scored <!-- fig:doctrine.h4.mean.fable52_page -->97.3<!-- /fig --> with its page against <!-- fig:doctrine.h4.mean.fable52_bare -->91.6<!-- /fig -->
   without one (<!-- fig:doctrine.h4.gap.fable52 -->+5.7<!-- /fig -->: <!-- fig:doctrine.h4.verdict.fable52 -->better, just past the 5-point rule<!-- /fig -->), Opus 5.5 medium <!-- fig:doctrine.h4.mean.opus55_page -->95.9<!-- /fig --> against <!-- fig:doctrine.h4.mean.opus55_bare -->91.7<!-- /fig -->
-  (<!-- fig:doctrine.h4.gap.opus55 -->+4.2<!-- /fig -->: <!-- fig:doctrine.h4.verdict.opus55 -->level within noise<!-- /fig -->); nobody has read why any run lost points, so the set can be used again. Two one-sentence revisions to those two
+  (<!-- fig:doctrine.h4.gap.opus55 -->+4.2<!-- /fig -->: <!-- fig:doctrine.h4.verdict.opus55 -->level within noise<!-- /fig -->). Run a third time on 15 December, both pages cleared the rule on that day's pair
+  (Fable 5.2 <!-- fig:doctrine.h4.day3.gap.fable52 -->+6.9<!-- /fig -->, Opus 5.5 <!-- fig:doctrine.h4.day3.gap.opus55 -->+6.2<!-- /fig -->); nobody has read why any run lost points, so the set can be used again. Two one-sentence revisions to those two
   pages since, each run on the same set beside the page it replaced, held level (Fable 5.2 <!-- fig:doctrine.h4.gap.fable52_announced -->−0.9<!-- /fig -->, Opus 5.5 <!-- fig:doctrine.h4.gap.opus55_pushback -->+1.1<!-- /fig -->) and are the pages
   that ship. Details in [`docs/evidence.md`](docs/evidence.md#a-held-out-set-eight-tasks-no-doctrine-page-was-written-from).
 - **An eval for the close-out ceremony** — `/closeout` and `/project-update` are the two skills the graded suite
@@ -339,8 +340,8 @@ python3 evals/run.py --quick            # the quick set of real sessions
 python3 evals/run.py                    # the full set
 ```
 
-As this tree ships: <!-- fig:tests.public -->705<!-- /fig --> unit tests; the quick set is <!-- fig:eval.quick -->21<!-- /fig --> real sessions, and its last run cost
-<!-- fig:run.quick.cost -->$9.53<!-- /fig -->; the full set's last run cost <!-- fig:run.full.cost -->$39.05<!-- /fig -->.
+As this tree ships: <!-- fig:tests.public -->707<!-- /fig --> unit tests; the quick set is <!-- fig:eval.quick -->21<!-- /fig --> real sessions, and its last run cost
+<!-- fig:run.quick.cost -->$9.53<!-- /fig -->; the full set's last run cost <!-- fig:run.full.cost -->$40.46<!-- /fig -->.
 
 The graded sessions do not run in your own `~/.claude`. Each runs in a sealed config folder, `~/.claude-evals`
 (`--config` names another), which `run.py` rebuilds from `evals/sealed.json` before every batch: this clone's skills,

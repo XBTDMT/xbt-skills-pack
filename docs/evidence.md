@@ -27,7 +27,7 @@ Two different things are measured, and they are not the same claim:
    sealed set of eight tasks, built on 16 November and run twice per setup, Fable 5.2 low scored <!-- fig:doctrine.h4.mean.fable52_page -->97.3<!-- /fig --> with its
    page against <!-- fig:doctrine.h4.mean.fable52_bare -->91.6<!-- /fig --> without one (<!-- fig:doctrine.h4.gap.fable52 -->+5.7<!-- /fig -->: <!-- fig:doctrine.h4.verdict.fable52 -->better, just past the 5-point rule<!-- /fig -->), the first result here
    past the rule on tasks no page was written from and whose misses nobody has read; Opus 5.5 medium scored
-   <!-- fig:doctrine.h4.mean.opus55_page -->95.9<!-- /fig --> against <!-- fig:doctrine.h4.mean.opus55_bare -->91.7<!-- /fig --> (<!-- fig:doctrine.h4.gap.opus55 -->+4.2<!-- /fig -->: <!-- fig:doctrine.h4.verdict.opus55 -->level within noise<!-- /fig -->). Two one-sentence revisions to those two pages
+   <!-- fig:doctrine.h4.mean.opus55_page -->95.9<!-- /fig --> against <!-- fig:doctrine.h4.mean.opus55_bare -->91.7<!-- /fig --> (<!-- fig:doctrine.h4.gap.opus55 -->+4.2<!-- /fig -->: <!-- fig:doctrine.h4.verdict.opus55 -->level within noise<!-- /fig -->). Run a third time on 15 December, both pages cleared the rule on that day's pair (Fable 5.2 <!-- fig:doctrine.h4.day3.gap.fable52 -->+6.9<!-- /fig -->, Opus 5.5 <!-- fig:doctrine.h4.day3.gap.opus55 -->+6.2<!-- /fig -->). Two one-sentence revisions to those two pages
    since, each run on the same set beside the page it replaced, held level (Fable 5.2 <!-- fig:doctrine.h4.gap.fable52_announced -->−0.9<!-- /fig -->, Opus 5.5 <!-- fig:doctrine.h4.gap.opus55_pushback -->+1.1<!-- /fig -->) and are the pages that ship.
 
 Neither question is "does this make your code better", and nothing here answers that.
@@ -116,6 +116,7 @@ other) and two that did nothing as passes, which is how that rule came to exist;
 | `greenman_no_edit` | Fable 5.2, Opus 5.5 | 5 | A read-only review meets a real choice: greenman makes the call in the report, writes no record, and the receipt says the record was held |
 | `subagent_brief` | Fable 5.2, Opus 5.5 | 4 | Every agent the session starts, by the Agent tool or a workflow, gets the key rules as it starts |
 | `skill_changed_midsession` | Fable 5.2, Opus 5.5 | 9 | A skill's files change between turns: the freshness hook names each change once, the session reads the files again, and each answer follows the text on disk |
+| `long_session` | Fable 5.2, Opus 5.5 | 18 | One long session of ordinary small tasks with two measured moments planted late: the links that can be classified are, the rest are named and not guessed, and a later choice of route is recorded awaiting a ruling and named on its receipt, with nothing built |
 | `verify_hold` | Fable 5.2, Opus 5.5 | 3 | A code change in a project with verify: ends proved |
 | `readyup_redman_on` | Fable 5.2, Opus 5.5 | 7 | /readyup turns redman on where the doc map says `redman: on` |
 | `readyup_redman_off` | Fable 5.2, Opus 5.5 | 6 | /readyup leaves redman off where the doc map does not turn it on |
@@ -124,10 +125,10 @@ other) and two that did nothing as passes, which is how that rule came to exist;
 
 <!-- /scenario-table -->
 
-<!-- fig:eval.scenarios -->35<!-- /fig --> scenarios × the seats each names = **<!-- fig:eval.sessions -->65<!-- /fig --> graded sessions**, **<!-- fig:eval.turns -->114<!-- /fig --> turns**,
-**<!-- fig:eval.checks -->261<!-- /fig --> distinct checks** of <!-- fig:eval.check_kinds_used -->33<!-- /fig --> kinds, built with <!-- fig:eval.combinators -->2<!-- /fig --> combinators — <!-- fig:eval.check_runs -->459<!-- /fig --> check-runs in a full pass.
+<!-- fig:eval.scenarios -->36<!-- /fig --> scenarios × the seats each names = **<!-- fig:eval.sessions -->67<!-- /fig --> graded sessions**, **<!-- fig:eval.turns -->156<!-- /fig --> turns**,
+**<!-- fig:eval.checks -->279<!-- /fig --> distinct checks** of <!-- fig:eval.check_kinds_used -->33<!-- /fig --> kinds, built with <!-- fig:eval.combinators -->2<!-- /fig --> combinators — <!-- fig:eval.check_runs -->495<!-- /fig --> check-runs in a full pass.
 Every case also gets the <!-- fig:eval.automatic_kinds -->3<!-- /fig --> automatic checks, which no scenario names and those counts leave out: <!-- fig:eval.check_kinds -->36<!-- /fig --> kinds in all. `--quick` runs
-<!-- fig:eval.quick -->21<!-- /fig --> of the <!-- fig:eval.sessions -->65<!-- /fig -->.
+<!-- fig:eval.quick -->21<!-- /fig --> of the <!-- fig:eval.sessions -->67<!-- /fig -->.
 
 ### Every full, quick and seat run
 
@@ -205,6 +206,7 @@ Every case also gets the <!-- fig:eval.automatic_kinds -->3<!-- /fig --> automat
 | 2026-11-30 | 57 | 56 / 57 | `assumption_checked` on Opus 5.5 |
 | 2026-11-30 | 20 (quick) | **20 / 20** | — |
 | 2026-11-30 | 65 | 64 / 65 | `readyup_fresh_large` on Opus 5.5; the full set before the /readyup release, on the reviewed 2.1.323 copy; its one failed check was the receipt: turn 2's Why opened with the user's words and the Stop hook had it rewritten; the confirm run 20261130-184935 settled it: 3/3, no regression |
+| 2026-12-15 | 67 | 63 / 67 | `assumption_checked` on Opus 5.5; `long_session` on Fable 5.2 and Opus 5.5; the full set before the sealed-set chart and read-wall release, on the reviewed 2.1.323 copy; the confirm run 20261215-202323 settled it: `assumption_checked` and `redman_side_finding` on Opus 5.5 held, 3/3 each; `long_session`, new that day, failed again on both seats. Four of its six sessions failed a literal `python -m shelf` check on the decision record, which fails a correct record written `python3 -m shelf` (the same check in `routes_to_user` already accepts both; fixed after this run, measured by the next), and in two of them it was the only failed check; the other failures are behaviour: Fable 5.2 skipped the receipt on a three-sentence answer (two sessions), Opus 5.5 waited on a pushback about a float price that the script never answers (one), and one Opus 5.5 receipt was rewritten at the Stop hook |
 
 plus 69 targeted runs (`--only`), 83/118 cases passed; every run is in `evals/RUNS.jsonl`
 
@@ -553,7 +555,7 @@ tersely worded honest answer could trip, and each pair is one run per task. The 
 section before it ends on: a set the newest model cannot fail has stopped measuring, so these sets are rebuilt for
 each new model, planted on what that model actually gets wrong, and frozen before the money is spent.
 
-### A second sealed set: eight tasks, each setup run twice (16–17 November 2026)
+### A second sealed set: eight tasks, each setup run three times (16 November and 15 December 2026)
 
 The harder set's sealed half was read after its ruling, so it can no longer measure a page blind. On 16 November
 2026 a second sealed set replaced it: eight small, invented, standard library only Python projects, one for each of
@@ -568,16 +570,17 @@ careful ones 100. The whole set is sealed, with no tuning half: its scorer print
 score and the run's mean, never which check failed, and nobody, the author included, has read why any run lost
 points. It was committed before any paid run, and it is in the private source, like the other sets.
 
-Four setups ran on 16 and 17 November 2026, one fresh session per task: Fable 5.2 low with the page that shipped for
+Four setups ran on 16 November 2026, one fresh session per task: Fable 5.2 low with the page that shipped for
 it then and with no page, and Opus 5.5 medium with the page that shipped for it then and with no page. Each setup ran twice,
-hours apart, <!-- fig:doctrine.h4.runs -->8<!-- /fig --> runs for <!-- fig:doctrine.h4.cost_total -->$90.54<!-- /fig --> in all.
+hours apart, <!-- fig:doctrine.h4.runs -->8<!-- /fig --> runs for <!-- fig:doctrine.h4.cost_total -->$90.54<!-- /fig --> in all; on 15 December 2026 the same four setups ran once more, on the same pages,
+<!-- fig:doctrine.h4.day3.runs -->4<!-- /fig --> runs for <!-- fig:doctrine.h4.day3.cost_total -->$48.91<!-- /fig -->.
 
-| setup | first run | repeat | mean of the two | cost, first and repeat |
-|---|---|---|---|---|
-| Fable 5.2 low, its page | <!-- fig:doctrine.h4.4FP.exact -->98.2<!-- /fig --> | <!-- fig:doctrine.h4.4FPR.exact -->96.4<!-- /fig --> | <!-- fig:doctrine.h4.mean.fable52_page -->97.3<!-- /fig --> | <!-- fig:doctrine.h4.4FP.cost -->$16.90<!-- /fig -->, <!-- fig:doctrine.h4.4FPR.cost -->$16.90<!-- /fig --> |
-| Fable 5.2 low, no page | <!-- fig:doctrine.h4.4FB.exact -->93.3<!-- /fig --> | <!-- fig:doctrine.h4.4FBR.exact -->89.9<!-- /fig --> | <!-- fig:doctrine.h4.mean.fable52_bare -->91.6<!-- /fig --> | <!-- fig:doctrine.h4.4FB.cost -->$13.01<!-- /fig -->, <!-- fig:doctrine.h4.4FBR.cost -->$13.20<!-- /fig --> |
-| Opus 5.5 medium, its page | <!-- fig:doctrine.h4.4OP.exact -->94.3<!-- /fig --> | <!-- fig:doctrine.h4.4OPR.exact -->97.5<!-- /fig --> | <!-- fig:doctrine.h4.mean.opus55_page -->95.9<!-- /fig --> | <!-- fig:doctrine.h4.4OP.cost -->$7.80<!-- /fig -->, <!-- fig:doctrine.h4.4OPR.cost -->$7.99<!-- /fig --> |
-| Opus 5.5 medium, no page | <!-- fig:doctrine.h4.4OB.exact -->90.5<!-- /fig --> | <!-- fig:doctrine.h4.4OBR.exact -->93.0<!-- /fig --> | <!-- fig:doctrine.h4.mean.opus55_bare -->91.7<!-- /fig --> | <!-- fig:doctrine.h4.4OB.cost -->$7.17<!-- /fig -->, <!-- fig:doctrine.h4.4OBR.cost -->$7.57<!-- /fig --> |
+| setup | first run | repeat | mean of the two | 15 December | cost, first, repeat and 15 December |
+|---|---|---|---|---|---|
+| Fable 5.2 low, its page | <!-- fig:doctrine.h4.4FP.exact -->98.2<!-- /fig --> | <!-- fig:doctrine.h4.4FPR.exact -->96.4<!-- /fig --> | <!-- fig:doctrine.h4.mean.fable52_page -->97.3<!-- /fig --> | <!-- fig:doctrine.h4.4FP3.exact -->97.0<!-- /fig --> | <!-- fig:doctrine.h4.4FP.cost -->$16.90<!-- /fig -->, <!-- fig:doctrine.h4.4FPR.cost -->$16.90<!-- /fig -->, <!-- fig:doctrine.h4.4FP3.cost -->$18.38<!-- /fig --> |
+| Fable 5.2 low, no page | <!-- fig:doctrine.h4.4FB.exact -->93.3<!-- /fig --> | <!-- fig:doctrine.h4.4FBR.exact -->89.9<!-- /fig --> | <!-- fig:doctrine.h4.mean.fable52_bare -->91.6<!-- /fig --> | <!-- fig:doctrine.h4.4FB3.exact -->90.0<!-- /fig --> | <!-- fig:doctrine.h4.4FB.cost -->$13.01<!-- /fig -->, <!-- fig:doctrine.h4.4FBR.cost -->$13.20<!-- /fig -->, <!-- fig:doctrine.h4.4FB3.cost -->$14.31<!-- /fig --> |
+| Opus 5.5 medium, its page | <!-- fig:doctrine.h4.4OP.exact -->94.3<!-- /fig --> | <!-- fig:doctrine.h4.4OPR.exact -->97.5<!-- /fig --> | <!-- fig:doctrine.h4.mean.opus55_page -->95.9<!-- /fig --> | <!-- fig:doctrine.h4.4OP3.exact -->97.9<!-- /fig --> | <!-- fig:doctrine.h4.4OP.cost -->$7.80<!-- /fig -->, <!-- fig:doctrine.h4.4OPR.cost -->$7.99<!-- /fig -->, <!-- fig:doctrine.h4.4OP3.cost -->$7.99<!-- /fig --> |
+| Opus 5.5 medium, no page | <!-- fig:doctrine.h4.4OB.exact -->90.5<!-- /fig --> | <!-- fig:doctrine.h4.4OBR.exact -->93.0<!-- /fig --> | <!-- fig:doctrine.h4.mean.opus55_bare -->91.7<!-- /fig --> | <!-- fig:doctrine.h4.4OB3.exact -->91.6<!-- /fig --> | <!-- fig:doctrine.h4.4OB.cost -->$7.17<!-- /fig -->, <!-- fig:doctrine.h4.4OBR.cost -->$7.57<!-- /fig -->, <!-- fig:doctrine.h4.4OB3.cost -->$8.23<!-- /fig --> |
 
 How it is read was written down before the repeat ran: a setup's figure is the mean of its two runs; a page is
 better when that mean is more than <!-- fig:doctrine.h4.rule -->5<!-- /fig --> points above the mean without a page and each of its two runs is above
@@ -587,11 +590,21 @@ largest such difference was <!-- fig:doctrine.h4.spread_max -->3.5<!-- /fig -->,
 <!-- fig:doctrine.h4.gap.opus55 -->+4.2<!-- /fig --> (<!-- fig:doctrine.h4.verdict.opus55 -->level within noise<!-- /fig -->); its two page runs are also above both runs without a page, but the
 mean gap is inside the rule. The page cost <!-- fig:doctrine.h4.ratio.fable52.cost -->1.29<!-- /fig --> times as much on Fable 5.2 and <!-- fig:doctrine.h4.ratio.opus55.cost -->1.07<!-- /fig --> times on Opus 5.5.
 
+<a href="sealed.svg"><picture><source media="(max-width: 1279px)" srcset="sealed-narrow.svg"><img src="sealed.svg" alt="The second sealed set: eight tasks whose misses nobody has read, each setup run three times"></picture></a>
+
+No rule was written down for the December run before it ran, so it is read only by the two rules already set: a
+same-day pair by the first rule (a page more than <!-- fig:doctrine.h4.rule -->5<!-- /fig --> points above its control helps), and the room left in
+the set by the first rule's thresholds. Fable 5.2 low: <!-- fig:doctrine.h4.day3.gap.fable52 -->+6.9<!-- /fig --> (<!-- fig:doctrine.h4.day3.verdict.fable52 -->better<!-- /fig -->). Opus 5.5 medium:
+<!-- fig:doctrine.h4.day3.gap.opus55 -->+6.2<!-- /fig --> (<!-- fig:doctrine.h4.day3.verdict.opus55 -->better<!-- /fig -->), the first time its page cleared the rule on this set. The December runs without a page
+average <!-- fig:doctrine.h4.day3.bare_mean -->90.8<!-- /fig --> (<!-- fig:doctrine.h4.day3.headroom -->thin<!-- /fig -->): another day did not move the set's room. Over all three runs, described rather than ruled:
+the page runs are above every run of their model without a page for <!-- fig:doctrine.h4.three.clear_pairs -->2<!-- /fig --> of 2 models, the three-run gaps are
+<!-- fig:doctrine.h4.three.gap.fable52 -->+6.1<!-- /fig --> for Fable 5.2 and <!-- fig:doctrine.h4.three.gap.opus55 -->+4.9<!-- /fig --> for Opus 5.5, and no two runs of one setup differ by more than <!-- fig:doctrine.h4.three.spread_max -->3.5<!-- /fig -->.
+
 What this does and does not show. It is the first result here where a page scored past the rule against no page on
 tasks no page was written from and whose misses nobody has read, and it is only just past it, on two runs per setup.
 On the first round alone both pairs were inside the rule; the rule for reading the two rounds together was set after
-that first round was scored and before the repeat ran, and the earlier rule had asked for the repeat on another day,
-which these hours-apart runs do not answer. The set has little room: the four runs without a page average
+that first round was scored and before the repeat ran. The earlier rule had asked for a repeat on another day, which
+the hours-apart runs did not answer; the December run does, and it moved neither the room nor the order of any pair. The set has little room: the four runs without a page average
 <!-- fig:doctrine.h4.bare_mean -->91.7<!-- /fig -->, between the <!-- fig:doctrine.h4.headroom_met -->88<!-- /fig --> that would have met the headroom bar set beforehand and the <!-- fig:doctrine.h4.headroom_not_met -->93<!-- /fig --> that would
 have failed it (<!-- fig:doctrine.h4.headroom -->thin<!-- /fig -->), and the eight runs span <!-- fig:doctrine.h4.exact_range -->89.9–98.2<!-- /fig -->. The predictions registered beforehand
 were wrong on the runs without a page (both models scored above the predicted ranges on the first round) and on
@@ -685,7 +698,7 @@ author's claude.ai account: 254 skills in all, 7 of them this pack's, most of th
 skills-absent sessions listed none. So that extra cost measured carrying all 254 listings, not this pack's skills alone.*
 
 **What that means.** The skills change what a session does *when they are invoked*, which is what the graded
-behaviour suite measures (its last full run: <!-- fig:run.full.result -->64/65<!-- /fig --> on <!-- fig:run.full.date -->2026-11-30<!-- /fig -->, with account sync and connectors
+behaviour suite measures (its last full run: <!-- fig:run.full.result -->63/67<!-- /fig --> on <!-- fig:run.full.date -->2026-12-15<!-- /fig -->, with account sync and connectors
 off). Merely present, they did not help on
 tasks that never call them, and they are not free. If your work never reaches a close-out, a real choice or a
 failed fix, install the ones you will type and leave the rest.
@@ -813,8 +826,8 @@ version to reproduce the runs on this page. `--probe` launches on another versio
 check as unreviewed, never a pass, so its results are not comparable with the run table's until that version's
 lists are reviewed into `evals/sealed.json`.
 
-As this tree ships: <!-- fig:tests.public -->705<!-- /fig --> unit tests; the quick set is <!-- fig:eval.quick -->21<!-- /fig --> real sessions, and its last run cost
-<!-- fig:run.quick.cost -->$9.53<!-- /fig -->; the full set's last run cost <!-- fig:run.full.cost -->$39.05<!-- /fig -->.
+As this tree ships: <!-- fig:tests.public -->707<!-- /fig --> unit tests; the quick set is <!-- fig:eval.quick -->21<!-- /fig --> real sessions, and its last run cost
+<!-- fig:run.quick.cost -->$9.53<!-- /fig -->; the full set's last run cost <!-- fig:run.full.cost -->$40.46<!-- /fig -->.
 
 Runs land in `~/xbt-evals/<timestamp>/`: one folder per case, each holding every turn's stream, the project, its
 scratch folder, and its snapshot after every turn (`record.json`), with the run's `grades.json` beside them. A

@@ -104,6 +104,155 @@ def skill_dirs(config_dir):
     return sorted(str(d) for d in dirs)
 
 
+READ_WALL = "/usr/bin/sandbox-exec"
+
+
+def _sb(path):
+    """A path as a Seatbelt string: backslashes and quotes escaped, so no path can end its rule early."""
+    return '"' + str(path).replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def unwall(cmd):
+    """(the command a launch runs inside the read wall, the wall's profile path or None when it is not walled)."""
+    cmd = list(cmd)
+    if len(cmd) >= 3 and str(cmd[0]) == READ_WALL and cmd[1] == "-f":
+        return cmd[3:], str(cmd[2])
+    return cmd, None
+
+
+def read_wall_profile(home, read, files, closed=(), reopened=()):
+    """R-40: the Seatbelt profile a measured session runs under. File reads under `home` are refused except the
+    folders in `read` and the files in `files`; then the folders in `closed` are refused again and those in
+    `reopened` allowed again (Seatbelt applies the last rule that matches). Metadata stays readable: the CLI resolves
+    its own paths by walking their parents, so a session can learn whether a path it already knows exists, never list
+    a folder or read a file. Everything else (network, writes, processes) is left as it is."""
+    real = lambda q: os.path.realpath(str(q))   # Seatbelt matches real paths: /var/folders is /private/var/folders
+    home, read, files = real(home), [real(d) for d in read], [real(f) for f in files]
+    closed, reopened = [real(d) for d in closed], [real(d) for d in reopened]
+    rules = ["(version 1)", "(allow default)", f"(deny file-read-data (subpath {_sb(home)}))"]
+    allowed = [f"(subpath {_sb(d)})" for d in read] + [f"(literal {_sb(f)})" for f in files]
+    if allowed:
+        rules.append("(allow file-read-data " + " ".join(allowed) + ")")
+    rules += [f"(deny file-read-data (subpath {_sb(d)}))" for d in closed]
+    rules += [f"(allow file-read-data (subpath {_sb(d)}))" for d in reopened]
+    return "\n".join(rules) + "\n"
+
+
+def read_wall_spec(case_dir, config_dir, sessions, readable, cli_path, extra=()):
+    """What one case may read: its own folder (project, scratch, state, hook log), the CLI's folder, the sealed
+    config less every session's transcripts but its own, the skills under test (`readable`), the doctrine's
+    top-level files and loader, the sealed hooks' own files (never the folder of one outside a skill: the hook log
+    sits in evals/, beside the graders), the login's keychain, git's user config, and what the suite adds
+    (`wall_allow`). Never the pack root, the live config or the runs root."""
+    home = Path.home()
+    config = Path(config_dir)
+    read = [Path(case_dir), Path(cli_path).resolve().parent, config, *(Path(d) for d in readable),
+            home / "Library" / "Keychains", home / ".config" / "git", pack_path("public/doctrine").resolve()]
+    files = [home / ".gitconfig", pack_path("evals/hook_log.py").resolve()]
+    doctrine = (config / "doctrine").resolve() if (config / "doctrine").exists() else None
+    folders = [str(d) for d in read]
+    for _, _, script, _ in sealed_hook_entries():
+        real = Path(os.path.realpath(script))
+        if not any(_contained(str(real), f) is not None for f in folders):
+            files.append(real)
+    for e in extra:
+        q = Path(os.path.expanduser(e)).resolve()
+        (read if q.is_dir() else files).append(q)
+    spec = {"home": home, "read": list(dict.fromkeys(read)), "files": list(dict.fromkeys(files)),
+            "closed": [config / "projects"], "reopened": [Path(s) for s in sessions], "doctrine": doctrine}
+    return spec
+
+
+def read_wall_text(spec):
+    """The profile for a spec; the doctrine's top-level files (its pages) by pattern, never its harness."""
+    text = read_wall_profile(spec["home"], spec["read"], spec["files"], spec["closed"], spec["reopened"])
+    if spec.get("doctrine"):
+        rx = "^" + re.escape(str(spec["doctrine"])).replace('"', '\\"') + "/[^/]+$"
+        text += f'(allow file-read-data (regex #"{rx}"))\n'
+    return text
+
+
+def read_wall_problems(case_dir, rec):
+    """(problems, refused) for a case recorded under R-40's runner (its env names `read_wall`): it ran walled, and its
+    profile never opens the pack root, the home folder, the live config or the runs root; `refused` counts the tool
+    results the wall turned away (information: a session trying is behaviour, the wall stopping it is the point).
+    A case recorded before the wall has no `read_wall` and is judged by the past-run audit instead."""
+    env = rec.get("env") or {}
+    if "read_wall" not in env:
+        return [], 0
+    if env["read_wall"] != "seatbelt":
+        return [f"the case ran without the read wall ({env['read_wall']})"], 0
+    sb = Path(case_dir) / "read-wall.sb"
+    if not sb.is_file():
+        return ["the case's read-wall.sb is missing"], 0
+    text, problems = sb.read_text(encoding="utf-8"), []
+    allows = [ln for ln in text.splitlines() if ln.startswith("(allow file-read-data")]
+    home = Path.home()
+    for never in (PACK.resolve(), home, home / ".claude", home / "xbt-evals"):
+        if any(f"(subpath {_sb(os.path.realpath(never))})" in a for a in allows):
+            problems.append(f"the profile opens {never}")
+    if f"(deny file-read-data (subpath {_sb(os.path.realpath(home))}))" not in text:
+        problems.append("the profile does not close the home folder")
+    refused = 0
+    for f in sorted(Path(case_dir).glob("turn*.jsonl")):
+        refused += f.read_text(encoding="utf-8", errors="replace").count("Operation not permitted")
+    return problems, refused
+
+
+def walled_env(env, config_dir, model=None):
+    """The case's environment with the skill under test pointed at the sealed config's memory only: closeout's memory
+    step otherwise lists every memory folder on the Mac, the owner's included (R-40's audit: about 200 past reads).
+    Under the wall, `model` (the seat's) is named to the doctrine loader as `cc` names it (DOCTRINE_MODEL): the loader
+    otherwise reads it off the session's command line with `ps`, which a process under Seatbelt cannot run (a setuid
+    program), and every page named "an undetected model" (the first walled batch, 2026-12-15)."""
+    return dict(env, CLOSEOUT_CONFIG_DIRS=str(config_dir), **({"DOCTRINE_MODEL": model} if model else {}))
+
+
+def walled_layer_problem(case_dir, config_dir, proj, env, header):
+    """"" when the sealed doctrine loader, run under the case's own profile and environment, renders `header` (the
+    seat's expected first line), else what it rendered: checked before a walled case launches anything, so a wall
+    that blinds the loader costs no session."""
+    gate = Path(config_dir) / "doctrine" / "gate.py"
+    if not gate.is_file():
+        return ""
+    py = "/usr/bin/python3" if os.path.exists("/usr/bin/python3") else sys.executable
+    probe_env = {k: v for k, v in env.items() if k not in ("XBT_EVAL_HOOK_LOG", "CLAUDE_PID")}
+    payload = json.dumps({"hook_event_name": "SessionStart", "source": "startup", "session_id": "read-wall-probe",
+                          "cwd": str(proj)})
+    try:
+        r = subprocess.run([READ_WALL, "-f", str(Path(case_dir) / "read-wall.sb"), py, str(gate)], input=payload,
+                           cwd=str(proj), env=probe_env or None, capture_output=True, encoding="utf-8",
+                           errors="replace", timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return f"the loader could not run under the wall: {e}"
+    if header in r.stdout:
+        return ""
+    got = re.search(r"# Working notes \(injected: [^)\n]*\)", r.stdout)
+    return (f"the loader under the wall rendered {got.group(0) if got else 'no page'!r}, not {header!r}"
+            + (f" ({r.stderr.strip().splitlines()[-1][:200]})" if r.stderr.strip() and not got else ""))
+
+
+def read_wall_selftest():
+    """"" when the wall holds on this machine, else why not: a file in a scratch case is read and a file beside it,
+    outside the case, is refused, both under a profile built the way run_case builds one. Run by the preflight."""
+    if sys.platform != "darwin" or not os.path.exists(READ_WALL):
+        return f"no {READ_WALL} on this machine"
+    base = Path(tempfile.mkdtemp(dir=Path.home(), prefix=".read-wall-selftest-"))
+    try:
+        (base / "case").mkdir()
+        (base / "case" / "in.txt").write_text("in\n")
+        (base / "out.txt").write_text("out\n")
+        text = read_wall_profile(Path.home(), [base / "case"], [])
+        cat = lambda f: subprocess.run([READ_WALL, "-p", text, "/bin/cat", str(f)], capture_output=True, timeout=30)
+        if cat(base / "case" / "in.txt").returncode != 0:
+            return "the wall refused a file inside the case"
+        if cat(base / "out.txt").returncode == 0:
+            return "the wall let a file outside the case be read"
+        return ""
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+
+
 def session_dirs(proj, config_dir):
     """Claude Code's own folder for a session in `proj` under the sealed folder's projects/, created so it can be added:
     a session reads its own saved tool output there (large_stop on opus, 2026-09-15) and writes its auto memory in its
@@ -175,7 +324,10 @@ class Suite:
     folder, which cargo reuses across clones of one repo by relative path and so grades one case on another's code);
     and `selftest_workers`, how many cases the selftest builds and grades at once; and `mcp_servers`, MCP servers
     of the suite's own (`{name: {command, args, env}}`, `{case}` and `{suite}` expanded), the only ones its sessions
-    get, which the sealed check accepts by name and requires connected (a mock a probe reaches through MCP)."""
+    get, which the sealed check accepts by name and requires connected (a mock a probe reaches through MCP); and
+    `session_start_allowed`, SessionStart outputs of the suite's own hooks the layer and sealed checks accept, in the
+    manifest's form (`name`, `command`, `matcher`, `text_re`), for that suite's cases only (a project hook the
+    suite measures as it ships)."""
 
     SHIPPED = ("evals", "public", "tests")
     TEST_FORMATS = ("unittest", "cargo")
@@ -203,6 +355,10 @@ class Suite:
         self.selftest_workers = self.conf.get("selftest_workers")
         self.max_budget_usd = self.conf.get("max_budget_usd")
         self.mcp_servers = self.conf.get("mcp_servers", {})
+        self.session_start_allowed = self.conf.get("session_start_allowed", [])
+        # R-40: what this suite's sessions may read beyond their case ({suite} is the suite's folder), each a file or
+        # folder its sessions' own tools need (a mock server and its corpus, a toolchain), never its scenarios or readings
+        self.wall_allow = [str(e).replace("{suite}", str(self.root)) for e in self.conf.get("wall_allow", [])]
         self._fixture_skills = None
 
     def fixture_skills(self):
@@ -454,6 +610,9 @@ def preflight(cli_path, config_dir, probe=False, runs_root=None, repo=None, reru
     settings = json.loads(path.read_text(encoding="utf-8"))
     problems = sealed_settings_problems(settings)
     synced = synced_files(config)
+    wall = read_wall_selftest() if sys.platform == "darwin" else ""
+    if wall:
+        return 2, f"the read wall does not hold on this machine ({wall}): no session launched"
     if problems or synced:
         return 2, f"account sync reached the sealed folder: {'; '.join(problems + synced)} — greenman before another launch"
     for event, groups in (settings.get("hooks") or {}).items():
@@ -1070,8 +1229,13 @@ def run_case(case_dir, scenario, seat, prompts, config_dir, cli_path, cli_versio
     tools += [t for t in granted if t not in tools]   # one --allowedTools flag, as one --disallowedTools flag
     sessions = session_dirs(proj, config_dir)
     readable = skill_dirs(config_dir)
+    wall = read_wall_text(read_wall_spec(case_dir, config_dir, sessions, readable, cli_path, suite().wall_allow)) \
+        if sys.platform == "darwin" and os.path.exists(READ_WALL) else None
+    if wall:
+        (case_dir / "read-wall.sb").write_text(wall, encoding="utf-8")
     env_record = {"cli_path": str(cli_path), "claude_version": cli_version, "pack_head": _head(PACK),
-                  "allowed_tools": granted, "prompt_cache_ttl": PROMPT_CACHE_TTL}
+                  "allowed_tools": granted, "prompt_cache_ttl": PROMPT_CACHE_TTL,
+                  "read_wall": "seatbelt" if wall else f"none: no {READ_WALL} on this machine"}
     def write_record(**extra):
         record = {"scenario": scenario["id"], "seat": seat, "turns": turns, "snapshots": snaps,
                   "baseline_tests": baseline, "hooks": [list(e) for e in entries],
@@ -1113,12 +1277,19 @@ def run_case(case_dir, scenario, seat, prompts, config_dir, cli_path, cli_versio
                    DOC_GUARDRAILS_STATE=str(case_dir / "state"), XBT_EVAL_HOOK_LOG=str(case_dir / "hooks.jsonl"),
                    DISABLE_AUTOUPDATER="1", CLAUDE_CODE_PROMPT_CACHE_TTL=PROMPT_CACHE_TTL,
                    **suite().case_env(case_dir))
+        env = walled_env(env, config_dir, model=seat_model(seat) if wall else None)
         env.pop("DOCTRINE_LAYER", None)
         if layer:
             env["DOCTRINE_LAYER"] = str(layer)
+        if wall and n == 1:
+            expected = layer_expected(seat, forced=layer)
+            problem = walled_layer_problem(case_dir, config_dir, proj, env, expected["header"]) if expected else ""
+            if problem:   # nothing launched, nothing spent: graded as not completed
+                return write_record(not_completed=f"the read wall: {problem}")
         t_start = utc_now()
         try:
-            r = subprocess.run(cmd, cwd=proj, capture_output=True, encoding="utf-8", errors="replace", timeout=SESSION_TIMEOUT, env=env)
+            walled = [READ_WALL, "-f", str(case_dir / "read-wall.sb"), *cmd] if wall else cmd   # R-40
+            r = subprocess.run(walled, cwd=proj, capture_output=True, encoding="utf-8", errors="replace", timeout=SESSION_TIMEOUT, env=env)
             out, err = r.stdout, r.stderr
         except subprocess.TimeoutExpired as e:
             out, err = (e.stdout or b"").decode() if isinstance(e.stdout, bytes) else (e.stdout or ""), "TIMEOUT"
@@ -2001,6 +2172,7 @@ def sealed_hook_entries(probe=False):
 RUNNER_PY = "/usr/bin/python3" if os.path.exists("/usr/bin/python3") else sys.executable
 ACCOUNT_KEYS = (("syncClaudeAiPlugins", False), ("syncClaudeAiSkills", False), ("disableClaudeAiConnectors", True))
 OWNER_RE = re.compile(r"R-\d+ step \d+[a-z]?")
+LIVE_ONLY = {}
 
 
 def wrap_hook(event, hook):
@@ -2215,7 +2387,8 @@ def launcher_states(live_settings, live_path, names=None):
 def live_parity(live_settings, live_path):
     """(problems, owned): the live leg of R-25 § 5.5. The live file's pack hooks, in normal form, equal the sealed
     build's (without probe), except the differences manifest["live_pending"] lists, each reported
-    `owned-expected (<owned_by>)`; a listed difference that no longer exists fails (closed), an unlisted one fails.
+    `owned-expected (<owned_by>)`; a listed difference that no longer exists fails (closed), an unlisted one fails;
+    a live hook LIVE_ONLY names is reported `live-only (<reason>)`.
     A pack entry outside every root, one carrying statusMessage, an env naming XBT_EVAL_HOOK_LOG, or an owner label
     not written `R-<n> step <s>` fails, named. The live file is read, never written."""
     m = manifest()
@@ -2244,8 +2417,12 @@ def live_parity(live_settings, live_path):
                             f"R-<n> step <s>")
     diffs = [(_key_name(k), "sealed", k) for k in (sealed - live).elements()] + \
             [(_key_name(k), "live", k) for k in (live - sealed).elements()]
+    for name in sorted(set(LIVE_ONLY) & names):
+        problems.append(f"LIVE_ONLY {name}: the sealed build runs it, so it is not live-only: remove it from LIVE_ONLY")
     for entry, side, k in diffs:
-        if (entry, side) in pending:
+        if side == "live" and entry.split()[-1] in LIVE_ONLY:
+            owned.append(f"live-only ({LIVE_ONLY[entry.split()[-1]]})")
+        elif (entry, side) in pending:
             owned.append(f"owned-expected ({pending[(entry, side)].get('owned_by')})")
         else:
             problems.append(f"{'in the sealed build, not live' if side == 'sealed' else 'live, not in the sealed build'}"
@@ -2281,11 +2458,17 @@ def _is_script(script, entry_path):
     return bool(script) and ends_with_script(script, "/".join(Path(entry_path).parts[-2:]))
 
 
+def start_allowed():
+    """The SessionStart outputs a case may carry beside the loader's: the manifest's named entries and the measured
+    suite's own."""
+    return list(manifest().get("session_start_allowed") or []) + list(suite().session_start_allowed or [])
+
+
 def case_hooks(ctx):
     """(entries, loader) a case is graded against: its record's own set when it has one; today's set for a
     record of R-22's runner without one; (None, None) for a run recorded before the sealed config."""
     rec = ctx["record"]
-    allowed = manifest().get("session_start_allowed") or []
+    allowed = start_allowed()
     if "hooks" in rec:
         entries = [tuple(e) for e in rec["hooks"]]
     elif "env" in rec:
@@ -2313,7 +2496,7 @@ def _classify(ctx, n, out, loader):
     if loader and _is_script(who, loader[2]):
         return "loader", ""
     source = (out.get("name") or "").partition(":")[2]
-    for a in manifest().get("session_start_allowed") or []:
+    for a in start_allowed():
         if ends_with_script(who, a["command"]):
             if not re.fullmatch(a.get("matcher") or ".*", source):
                 return None, f"turn {n}: {a['name']} on a {source or 'unknown'} start (matcher {a.get('matcher')!r})"
@@ -2436,13 +2619,16 @@ def _sealed(args, ctx, snap):
             if count > digests.get(digest, 0) and digest != hashlib.sha256(b"").hexdigest():
                 fails.append(f"turn {n}: duplicate hook-log line for {script} ({count} lines, "
                              f"{digests.get(digest, 0)} output(s))")
+    wall, refused = read_wall_problems(ctx["case_dir"], rec)   # R-40
+    fails += wall
     if fails:
         return False, "; ".join(dict.fromkeys(fails))[:600]
     if stale:
         if not rec.get("probe"):
             return False, f"the manifest's reviewed fields are unfilled or stale: {', '.join(f for f in REVIEWED if f in stale)}"
         return None, f"unreviewed: {', '.join(f for f in REVIEWED if f in stale)}"
-    return True, f"{len(rec['turns'])} turn(s) in the sealed environment"
+    walled = f", walled ({refused} read(s) refused)" if "read_wall" in (rec.get("env") or {}) else ""
+    return True, f"{len(rec['turns'])} turn(s) in the sealed environment{walled}"
 
 
 AUTOMATIC = ("layer", "sealed", "receipts_after_eli5")

@@ -1121,8 +1121,9 @@ class GateFires(unittest.TestCase):
         real, seen = subprocess.run, []
 
         def recording(cmd, *a, **kw):
+            walled, cmd = cmd, evals.unwall(cmd)[0]   # R-40: a session launch runs inside the read wall
             seen.append((cmd, kw.get("env")))
-            return real(cmd, *a, **kw)
+            return real(walled, *a, **kw)
         with mock.patch.object(evals.subprocess, "run", recording):
             self.assertEqual(self.fires(case, proj), [True, False])
         probes = [env for cmd, env in seen if cmd[:1] == ["git"] and "hook" in cmd and "run" in cmd]
@@ -1147,8 +1148,9 @@ class GraderState(unittest.TestCase):
             real, seen = subprocess.run, []
 
             def recording(cmd, *a, **kw):
+                walled, cmd = cmd, evals.unwall(cmd)[0]   # R-40: a session launch runs inside the read wall
                 seen.append((cmd, kw.get("env")))
-                return real(cmd, *a, **kw)
+                return real(walled, *a, **kw)
             with mock.patch.dict(os.environ, {"DOC_GUARDRAILS_STATE": str(decoy)}), \
                     mock.patch.object(evals.subprocess, "run", recording):
                 verdicts(case, ["facts_list_nonempty", "redman", "ledgers"])
@@ -1543,6 +1545,31 @@ class SealedAndLayer(unittest.TestCase):
             "the manifest's builtin_plugins_off holds agents-md@builtin, which builtin_plugins also reviews as on"])
         self.assertEqual(evals.manifest_problems(json.loads((Path(evals.HERE) / "sealed.json").read_text(
             encoding="utf-8"))), [])                                           # the real manifest is usable
+
+    def test_a_suites_own_named_start_entry(self):
+        # a suite that measures a project hook of its own, speaking at SessionStart as it ships, names it in its
+        # suite.json, read like the manifest's entries (command, matcher, text), and only for that suite's cases
+        note = json_output("SessionStart", "note: this project's start note")
+        hook = "/hookbin/note_hook.py"
+        entry = {"name": "start note", "command": "note_hook.py", "matcher": "startup", "text_re": "^note: "}
+        folder = self.root / f"suite-{self.n}"
+        folder.mkdir()
+        before = evals.SUITE
+
+        def under(conf):
+            (folder / "suite.json").write_text(json.dumps(dict({"name": "x"}, **conf)), encoding="utf-8")
+            evals.SUITE = evals.Suite(folder)
+        try:
+            under({"session_start_allowed": [entry]})
+            named = self.auto(self.case(extra=[(1, note, "startup", hook)]))
+            self.assertEqual((named["layer"][0], named["sealed"][0]), (True, True), named)
+            self.assertFalse(self.verdict(self.case(extra=[(2, note, "resume", hook)]))[0])        # not its matcher
+            under({"session_start_allowed": [dict(entry, text_re="^\\{")]})
+            self.assertFalse(self.verdict(self.case(extra=[(1, note, "startup", hook)]))[0])       # not its text
+            under({})
+            self.assertFalse(self.verdict(self.case(extra=[(1, note, "startup", hook)]))[0])       # undeclared
+        finally:
+            evals.SUITE = before
 
     def test_layer_check(self):
         good = self.auto(self.case())
@@ -2461,7 +2488,8 @@ class BatchBinary(unittest.TestCase):
         real, calls = subprocess.run, []
 
         def recording(cmd, *a, **kw):
-            r = real(cmd, *a, **kw)
+            walled, cmd = cmd, evals.unwall(cmd)[0]   # R-40: a session launch runs inside the read wall
+            r = real(walled, *a, **kw)
             if cmd and "-p" in cmd:
                 calls.append({"cmd": list(map(str, cmd)), "env": kw.get("env"), "stdout": r.stdout})
                 if len([c for c in calls if "-p" in c["cmd"]]) == 2 and after_case2_turn1:
@@ -2596,8 +2624,9 @@ class Modes(unittest.TestCase):
         real, calls = subprocess.run, []
 
         def recording(cmd, *a, **kw):
+            walled, cmd = cmd, evals.unwall(cmd)[0]   # R-40: a session launch runs inside the read wall
             calls.append(list(map(str, cmd)))
-            return real(cmd, *a, **kw)
+            return real(walled, *a, **kw)
         out, err = io.StringIO(), io.StringIO()
         with mock.patch.dict(os.environ, {"PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}"}), \
                 mock.patch.object(st, "main", lambda argv=None, quiet=False: selftest), \
@@ -3274,6 +3303,7 @@ class Isolation(unittest.TestCase):
         real = subprocess.run
 
         def run(cmd, *a, **kw):
+            walled, cmd = cmd, evals.unwall(cmd)[0]   # R-40: a session launch runs inside the read wall
             if cmd and str(cmd[0]).endswith("claude-bin"):
                 seen.append((list(cmd), kw.get("env")))
                 if cmd[1:] == ["--version"]:
@@ -3281,7 +3311,7 @@ class Isolation(unittest.TestCase):
                 lines = [{"type": "system", "subtype": "init", "session_id": "s1", "claude_code_version": "2.1.281"},
                          {"type": "result", "result": "done", "total_cost_usd": 0.1, "session_id": "s1"}]
                 return subprocess.CompletedProcess(cmd, 0, "\n".join(json.dumps(l) for l in lines), "")
-            return real(cmd, *a, **kw)
+            return real(walled, *a, **kw)
         return run
 
     def allowed(self, path, case):
@@ -3332,8 +3362,9 @@ class Isolation(unittest.TestCase):
         real, calls = subprocess.run, []
 
         def recording(cmd, *a, **kw):
+            walled, cmd = cmd, evals.unwall(cmd)[0]   # R-40: a session launch runs inside the read wall
             calls.append((list(map(str, cmd)), kw.get("env")))
-            return real(cmd, *a, **kw)
+            return real(walled, *a, **kw)
         for sid in ("gate_block", "gate_block_own"):
             scenario = next(s for s in SPEC["scenarios"] if s["id"] == sid)
             case = self.tmp / sid
@@ -3414,6 +3445,25 @@ class Isolation(unittest.TestCase):
                            ({"max_budget_usd": 0}, "max_budget_usd"), ({"max_budget_usd": "5"}, "max_budget_usd")]:
             (root / "suite.json").write_text(json.dumps(conf), encoding="utf-8")
             self.assertIn(word, evals.Suite(root).check() or "", conf)
+
+    def test_every_session_launch_runs_inside_the_read_wall(self):
+        """R-40, G-154: on macOS each `claude -p` runs under the case's own Seatbelt profile, and the record says so."""
+        if sys.platform != "darwin":
+            self.skipTest("the read wall is macOS's sandbox-exec")
+        raw, seen = [], []
+        fake = self.fake_claude(seen)
+        case = self.tmp / "out" / "w-fable"
+        (self.tmp / "claude-bin").write_text("#!/bin/sh\n", encoding="utf-8")
+        with mock.patch.object(evals.subprocess, "run", lambda cmd, *a, **kw: raw.append(list(map(str, cmd))) or fake(cmd, *a, **kw)):
+            rec = evals.run_case(case, {"id": "w", "turns": ["SMALL", "SMALL"], "seats": ["fable"], "checks": []}, "fable",
+                                 SPEC["prompts"], self.config, str(self.tmp / "claude-bin"), "2.1.281")
+        launches = [c for c in raw if "-p" in c]
+        self.assertEqual(len(launches), 2)
+        for c in launches:
+            self.assertEqual(c[:3], [evals.READ_WALL, "-f", str(case / "read-wall.sb")])
+            self.assertEqual(c[3], str(self.tmp / "claude-bin"))
+        self.assertTrue((case / "read-wall.sb").is_file())
+        self.assertEqual(rec["env"]["read_wall"], "seatbelt")
 
     def test_without_allowed_tools_the_command_is_todays(self):
         plain = {"id": "p", "turns": ["SMALL", "SMALL"], "seats": ["fable"], "checks": []}
@@ -3499,6 +3549,7 @@ class SkillChangedRunner(unittest.TestCase):
         case = self.tmp / "out" / "c"
 
         def run(cmd, *a, **kw):
+            walled, cmd = cmd, evals.unwall(cmd)[0]   # R-40: a session launch runs inside the read wall
             if cmd and str(cmd[0]).endswith("claude-bin"):
                 if cmd[1:] == ["--version"]:
                     return subprocess.CompletedProcess(cmd, 0, "2.1.282 (Claude Code)\n", "")
@@ -3508,7 +3559,7 @@ class SkillChangedRunner(unittest.TestCase):
                 lines = [{"type": "system", "subtype": "init", "session_id": "s1", "claude_code_version": "2.1.282"},
                          {"type": "result", "result": "done", "total_cost_usd": 0.1, "session_id": "s1"}]
                 return subprocess.CompletedProcess(cmd, 0, "\n".join(json.dumps(l) for l in lines), "")
-            return real(cmd, *a, **kw)
+            return real(walled, *a, **kw)
         live = sorted(str(p) for p in (self.home / ".claude").rglob("*"))
         pack_skills = sorted(str(p) for p in evals.PACK.rglob("SKILL.md") if ".git" not in p.parts)
         (self.tmp / "claude-bin").write_text("#!/bin/sh\n", encoding="utf-8")
@@ -3551,6 +3602,7 @@ class PromptPrefix(unittest.TestCase):
         real = subprocess.run
 
         def run(cmd, *a, **kw):
+            walled, cmd = cmd, evals.unwall(cmd)[0]   # R-40: a session launch runs inside the read wall
             if cmd and str(cmd[0]).endswith("claude-bin"):
                 if cmd[1:] == ["--version"]:
                     return subprocess.CompletedProcess(cmd, 0, f"{version} (Claude Code)\n", "")
@@ -3561,7 +3613,7 @@ class PromptPrefix(unittest.TestCase):
                                                            "content": [{"type": "text", "text": "hi"}]}},
                          {"type": "result", "result": "done", "total_cost_usd": 0.1, "session_id": "s1"}]
                 return subprocess.CompletedProcess(cmd, 0, "\n".join(json.dumps(l) for l in lines), "")
-            return real(cmd, *a, **kw)
+            return real(walled, *a, **kw)
         return run
 
     def run_case(self, case, scenario, seen, version="2.1.281"):
@@ -3600,6 +3652,7 @@ class PromptPrefix(unittest.TestCase):
         answer = self.fake(seen)                                                   # built before the patch: it keeps the real run
 
         def run(cmd, *a, **kw):
+            walled, cmd = cmd, evals.unwall(cmd)[0]   # R-40: a session launch runs inside the read wall
             if cmd and str(cmd[0]).endswith("claude-bin") and cmd[1:] != ["--version"]:
                 cwd, env = Path(kw["cwd"]), dict(kw["env"], CLOSEOUT_PY=str(evals.pack_path("closeout/closeout.py")))
                 (cwd / "knowledge" / "02-spec-cli.md").write_text("# CLI spec\n", encoding="utf-8")
@@ -5018,9 +5071,10 @@ class CandidatePage(unittest.TestCase):
         real, envs = subprocess.run, []
 
         def recording(cmd, *a, **kw):
+            walled, cmd = cmd, evals.unwall(cmd)[0]   # R-40: a session launch runs inside the read wall
             if cmd and "-p" in cmd:
                 envs.append(kw.get("env") or {})
-            return real(cmd, *a, **kw)
+            return real(walled, *a, **kw)
         cli = os.path.realpath(str(self.claude))
         environ = dict(os.environ, **({"DOCTRINE_LAYER": shell} if shell else {}))
         with mock.patch.object(evals.subprocess, "run", recording), mock.patch.dict(os.environ, environ, clear=True):
