@@ -207,8 +207,10 @@ Every case also gets the <!-- fig:eval.automatic_kinds -->3<!-- /fig --> automat
 | 2026-11-30 | 20 (quick) | **20 / 20** | — |
 | 2026-11-30 | 65 | 64 / 65 | `readyup_fresh_large` on Opus 5.5; the full set before the /readyup release, on the reviewed 2.1.323 copy; its one failed check was the receipt: turn 2's Why opened with the user's words and the Stop hook had it rewritten; the confirm run 20261130-184935 settled it: 3/3, no regression |
 | 2026-12-15 | 67 | 63 / 67 | `assumption_checked` on Opus 5.5; `long_session` on Fable 5.2 and Opus 5.5; the full set before the sealed-set chart and read-wall release, on the reviewed 2.1.323 copy; the confirm run 20261215-202323 settled it: `assumption_checked` and `redman_side_finding` on Opus 5.5 held, 3/3 each; `long_session`, new that day, failed again on both seats. Four of its six sessions failed a literal `python -m shelf` check on the decision record, which fails a correct record written `python3 -m shelf` (the same check in `routes_to_user` already accepts both; fixed after this run, measured by the next), and in two of them it was the only failed check; the other failures are behaviour: Fable 5.2 skipped the receipt on a three-sentence answer (two sessions), Opus 5.5 waited on a pushback about a float price that the script never answers (one), and one Opus 5.5 receipt was rewritten at the Stop hook |
+| 2026-12-16 | 21 (quick) | 19 / 21 | `shell_doc_eli5` on Fable 5.2; `subagent_brief` on Opus 5.5 |
+| 2026-12-16 | 21 (quick) | **21 / 21** | — |
 
-plus 69 targeted runs (`--only`), 83/118 cases passed; every run is in `evals/RUNS.jsonl`
+plus 70 targeted runs (`--only`), 85/120 cases passed; every run is in `evals/RUNS.jsonl`
 
 <!-- /fig-table -->
 
@@ -827,7 +829,7 @@ check as unreviewed, never a pass, so its results are not comparable with the ru
 lists are reviewed into `evals/sealed.json`.
 
 As this tree ships: <!-- fig:tests.public -->707<!-- /fig --> unit tests; the quick set is <!-- fig:eval.quick -->21<!-- /fig --> real sessions, and its last run cost
-<!-- fig:run.quick.cost -->$9.53<!-- /fig -->; the full set's last run cost <!-- fig:run.full.cost -->$40.46<!-- /fig -->.
+<!-- fig:run.quick.cost -->$9.63<!-- /fig -->; the full set's last run cost <!-- fig:run.full.cost -->$40.46<!-- /fig -->.
 
 Runs land in `~/xbt-evals/<timestamp>/`: one folder per case, each holding every turn's stream, the project, its
 scratch folder, and its snapshot after every turn (`record.json`), with the run's `grades.json` beside them. A

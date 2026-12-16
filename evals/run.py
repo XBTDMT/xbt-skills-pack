@@ -138,16 +138,23 @@ def read_wall_profile(home, read, files, closed=(), reopened=()):
     return "\n".join(rules) + "\n"
 
 
+def live_doctrine_dir():
+    """The live checkout's public/doctrine/, resolved: the folder the doctrine chain's tracked links point into."""
+    return (_live_checkout(PACK) / "public" / "doctrine").resolve()
+
+
 def read_wall_spec(case_dir, config_dir, sessions, readable, cli_path, extra=()):
     """What one case may read: its own folder (project, scratch, state, hook log), the CLI's folder, the sealed
     config less every session's transcripts but its own, the skills under test (`readable`), the doctrine's
-    top-level files and loader, the sealed hooks' own files (never the folder of one outside a skill: the hook log
+    top-level files and loader, the live checkout's public/doctrine/ (the folder the doctrine chain's tracked links
+    point into: brief.py's key-rules.md, when the running tree is a worktree), the sealed hooks' own files (never the folder of one outside a skill: the hook log
     sits in evals/, beside the graders), the login's keychain, git's user config, and what the suite adds
     (`wall_allow`). Never the pack root, the live config or the runs root."""
     home = Path.home()
     config = Path(config_dir)
     read = [Path(case_dir), Path(cli_path).resolve().parent, config, *(Path(d) for d in readable),
-            home / "Library" / "Keychains", home / ".config" / "git", pack_path("public/doctrine").resolve()]
+            home / "Library" / "Keychains", home / ".config" / "git", pack_path("public/doctrine").resolve(),
+            live_doctrine_dir()]   # the chain's links' folder, when the running tree is a worktree
     files = [home / ".gitconfig", pack_path("evals/hook_log.py").resolve()]
     doctrine = (config / "doctrine").resolve() if (config / "doctrine").exists() else None
     folders = [str(d) for d in read]
