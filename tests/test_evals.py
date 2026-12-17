@@ -4894,6 +4894,24 @@ class SuiteTestRunner(unittest.TestCase):
         self.assertTrue((proj / "target/debug/tests/built.rs").exists())
         self.assertEqual([p.name for p in selftest._text_files(proj)], ["teeth.rs"])
 
+    def test_a_known_run_copies_a_binary_output_from_the_suite_s_known_folder_and_nothing_outside_it(self):
+        import selftest
+        root = self.make_suite({})
+        (root / "known").mkdir()
+        (root / "known" / "render.png").write_bytes(b"\x89PNG\r\n\x1a\n\x00binary")
+        (root / "outside.txt").write_text("not a known output\n", encoding="utf-8")
+        evals.use_suite(root)
+        proj = self.tmp / "proj"
+        proj.mkdir()
+        selftest.apply_op(proj, ["copy", "render.png", "docs/mug.png"], None, None)
+        self.assertEqual((proj / "docs/mug.png").read_bytes(), b"\x89PNG\r\n\x1a\n\x00binary")
+        for src in ("../outside.txt", "missing.png"):
+            with self.assertRaises(ValueError):
+                selftest.apply_op(proj, ["copy", src, "x.png"], None, None)
+        self.assertFalse((proj / "x.png").exists())
+        run = {"turns": [{"ops": [["copy", "render.png", "docs/mug.png"], ["write", "a.txt", "a"]]}]}
+        self.assertEqual(evals._v_changed(["docs/mug.png"], run, None)["turns"][0]["ops"], [["write", "a.txt", "a"]])
+
     def test_a_named_suite_answers_for_its_own_kinds_and_not_the_shipped_floor(self):
         import selftest
         spec = {"scenarios": [{"id": "a", "checks": [["file_matches", "x", "y"],
@@ -5005,7 +5023,8 @@ class AfterTurnReadsThatTurn(unittest.TestCase):
         case = self.tmp / "quiet"
         case.mkdir()
         proj = evals.build_project(case, {"id": "t"})
-        get = lambda repo, key: subprocess.run(["git", "-C", str(repo), "config", "--local", key],
+        get = lambda repo, key: subprocess.run(["git", "--git-dir" if repo.name.endswith(".git") else "-C", str(repo),
+                                                "config", "--local", key],
                                                capture_output=True, text=True).stdout.strip()
         self.assertEqual((get(proj, "gc.auto"), get(proj, "maintenance.auto")), ("0", "false"))
         origin = case / "origin.git"
@@ -5139,6 +5158,26 @@ class CandidatePage(unittest.TestCase):
         self.assertEqual(evals.candidate_page(ns(seat=None))[0], 2)
         self.assertEqual(evals.candidate_page(ns(confirm="20990101-000000"))[0], 2)
         self.assertEqual(evals.candidate_page(ns(layer=str(self.tmp / "missing.md")))[0], 2)
+
+
+
+class GitAsMeasured(unittest.TestCase):
+    def test_a_session_finds_the_case_origin_even_under_explicit_bare_repositories(self):
+        """A global `safe.bareRepository=explicit` refused the runner's own `git -C origin.git` and would refuse a
+        model's; a measured session keeps git as every earlier run had it, and adds to (never replaces) a
+        GIT_CONFIG_COUNT already set."""
+        with tempfile.TemporaryDirectory() as tmp:
+            bare = Path(tmp) / "origin.git"
+            subprocess.run(["git", "init", "-q", "--bare", str(bare)], check=True)
+            env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_CONFIG")}
+            env.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="safe.bareRepository", GIT_CONFIG_VALUE_0="explicit")
+            self.assertNotEqual(subprocess.run(["git", "-C", str(bare), "rev-parse"], env=env,
+                                               capture_output=True).returncode, 0)
+            env.update(evals.git_as_measured(env))
+            self.assertEqual(env["GIT_CONFIG_COUNT"], "2")
+            r = subprocess.run(["git", "-C", str(bare), "rev-parse", "--is-bare-repository"], env=env,
+                               capture_output=True, text=True)
+            self.assertEqual(r.stdout.strip(), "true")
 
 
 if __name__ == "__main__":

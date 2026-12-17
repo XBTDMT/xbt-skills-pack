@@ -406,14 +406,30 @@ class ReadyupFacts(Base):
         self.assertEqual(f["redman"], "off")
         self.assertTrue(any("`redman: yes` is not on or off; off is used" in e for e in f["errors"]), f["errors"])
 
+    def test_a_silent_map_with_a_redman_ledger_gives_the_hint_and_a_stated_key_never_does(self):
+        """G-158 (the user, 2026-12-16: "kk"): Kage kept 214 ledger rows with no `redman:` key, and /readyup left redman
+        off without a word; the hint lets it ask once and write the key."""
+        ledger = "| id | finding | state |\n|---|---|---|\n| R1 | a | filed |\n| R2 | b | closed — fixed in x |\n"
+        self.base(MAP, {"knowledge/redman/LEDGER.md": ledger})
+        self.assertEqual(closeout.readyup_facts(self.root)["redman_hint"], {"ledgers": 1, "rows": 2, "open": 1})
+        for value in ("on", "off"):
+            self.write("CLAUDE.md", MAP + f"redman: {value}\n")
+            self.assertIsNone(closeout.readyup_facts(self.root)["redman_hint"], value)
+        self.write("CLAUDE.md", MAP + "redman: yes\n")       # a wrong value is not a statement: the error and the hint
+        f = closeout.readyup_facts(self.root)
+        self.assertTrue(f["errors"] and f["redman_hint"])
+        self.write("CLAUDE.md", MAP)
+        (self.root / "knowledge" / "redman" / "LEDGER.md").unlink()
+        self.assertIsNone(closeout.readyup_facts(self.root)["redman_hint"])
+
     def test_redman_in_a_lane_is_not_read(self):
         self.base(TWO_LANES + "redman: on\n")
         self.assertTrue(any("`redman` is a project key" in p["message"] for p in self.problems(level="ERROR")))
 
     def test_a_fresh_folder_has_no_doc_map_pin_or_handoff(self):
         f = closeout.readyup_facts(self.root)
-        self.assertEqual((f["doc_map"], f["redman"], f["pin"]["exists"], f["handoff"]),
-                         (None, "off", False, {"path": None, "exists": False}))
+        self.assertEqual((f["doc_map"], f["redman"], f["redman_hint"], f["pin"]["exists"], f["handoff"]),
+                         (None, "off", None, False, {"path": None, "exists": False}))
 
     def test_the_command_prints_the_same_as_json(self):
         self.base(MAP + "redman: on\n")

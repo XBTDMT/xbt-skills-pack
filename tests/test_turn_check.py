@@ -529,13 +529,16 @@ class Performance(Session):
         def spy(root, *args):
             calls.append(args[0])
             return real(root, *args)
+        # the cost is measured in CPU seconds; the wall-clock budget is its own test's, so it is lifted here (a busy
+        # Mac, 2026-12-17: the 80 MB read passed 20 s of wall time, every root was left for the next turn, and the
+        # git calls this counts never came)
         with mock.patch.object(turn_check, "git", spy):
             start = cpu_seconds()
-            self.check()
+            self.check(budget=3600)
             first = cpu_seconds() - start
             calls_first = list(calls)
             start = cpu_seconds()
-            self.check(now=self.t0 + 510)
+            self.check(now=self.t0 + 510, budget=3600)
             second = cpu_seconds() - start
         self.assertLess(first, 5.0)
         self.assertEqual(calls_first, ["status"] * 3)

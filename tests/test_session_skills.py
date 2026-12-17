@@ -73,6 +73,13 @@ def prompt(text, when):
     return {"type": "user", "timestamp": when, "message": {"role": "user", "content": text}}
 
 
+def quiet_machine(test):
+    """A test that measures wall-clock time: tools/suite.py's split runs it after the other parts, with nothing else of
+    the suite running beside it (G-159), as the serial run always did."""
+    test.quiet_machine = True
+    return test
+
+
 class Fixture(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -238,6 +245,7 @@ class Freshness(Fixture):
         old = FRONT.format(name="eli5") + V4
         self.assertEqual(self.hook(self.transcript(read(eli5 / "SKILL.md", old, ts(1)))), "")
 
+    @quiet_machine
     def test_80mb_under_1s(self):
         """The CI-safe bound: an 80 MB transcript with 50 loads is read in under a second."""
         eli5 = self.skill("eli5", V5)

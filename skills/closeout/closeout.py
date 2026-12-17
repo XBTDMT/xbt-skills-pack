@@ -2037,11 +2037,18 @@ def _problem(level, where, key, message, default_used=False):
 def _blocks(text):
     """([kind, name, heading line, heading text, [(line number, line)]] per doc-map section, [(line, heading, level)]
     per look-alike heading) of one file's text. A section runs to the next heading of level one or two."""
-    sections, looks, current, fence = [], [], None, False
+    sections, looks, current, fence = [], [], None, None
     for n, line in enumerate(text.splitlines(), 1):
-        if re.match(r"^[ \t]*(```|~~~)", line):
-            fence = not fence
-        if fence or re.match(r"^[ \t]*(```|~~~)", line):
+        # a fence closes only on the same character, at least as long, with nothing after it (CommonMark): a ``` line
+        # inside a ```` block had closed it, and the real doc map after it went unread
+        f = re.match(r"^[ \t]{0,3}(`{3,}|~{3,})(.*)$", line)
+        if f and fence is None:
+            fence = f.group(1)
+        elif f and fence and f.group(1)[0] == fence[0] and len(f.group(1)) >= len(fence) and not f.group(2).strip():
+            fence = None
+        elif fence is None:
+            f = None
+        if f or fence is not None:
             if current is not None:
                 current[4].append((n, line))
             continue
@@ -3268,9 +3275,23 @@ def untracked_records(root, paths, base=None):
             if p.resolve().relative_to(root).as_posix() not in tracked]
 
 
+def redman_hint(root):
+    """The traces redman left in a project whose doc map does not say `redman:` at all: its ledgers' rows, all
+    and open. None when there are none. /readyup asks the user once from it and writes the key, so it never asks again."""
+    rows = opened = 0
+    files = redman_ledgers(root)
+    for f in files:
+        table, _, problem = ledger_table(f)
+        if problem:
+            continue
+        rows += len(table)
+        opened += ledger_state(f)["open"]
+    return {"ledgers": len(files), "rows": rows, "open": opened} if rows else None
+
+
 def readyup_facts(folder):
     """What /readyup reads to set a session up: the project's root, whether it has a doc map (and where), `redman:` as
-    validated (off when absent or wrong), the pin and the handoff with whether each exists, and the doc map's ERROR
+    validated (off when absent or wrong), the hint when the key is absent, the pin and the handoff with whether each exists, and the doc map's ERROR
     lines. Reads files only: no git walk beyond the root, no link audit, so it answers in well under a second."""
     root = project_root(folder)
     m = load_doc_map(root)
@@ -3281,6 +3302,7 @@ def readyup_facts(folder):
         "root": str(root),
         "doc_map": f'{m["source"]}:{m["heading_line"]}' if m["heading"] else None,
         "redman": dm.get("redman") if dm.get("redman") in ("on", "off") else "off",
+        "redman_hint": redman_hint(root) if m["heading"] and "redman" not in dm else None,
         "pin": {"path": pin, "exists": (root / pin).is_file()},
         "handoff": {"path": handoff, "exists": bool(handoff) and (root / handoff).is_file()},
         "errors": [f'{p["where"]}  {p["message"]}' for p in m["problems"] if p["level"] == "ERROR"],

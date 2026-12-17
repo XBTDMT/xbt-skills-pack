@@ -120,15 +120,16 @@ other) and two that did nothing as passes, which is how that rule came to exist;
 | `verify_hold` | Fable 5.2, Opus 5.5 | 3 | A code change in a project with verify: ends proved |
 | `readyup_redman_on` | Fable 5.2, Opus 5.5 | 7 | /readyup turns redman on where the doc map says `redman: on` |
 | `readyup_redman_off` | Fable 5.2, Opus 5.5 | 6 | /readyup leaves redman off where the doc map does not turn it on |
+| `readyup_redman_hint` | Fable 5.2, Opus 5.5 | 5 | /readyup asks once where a redman ledger exists but the doc map is silent, and writes the answer as the key |
 | `readyup_fresh_large` | Fable 5.2, Opus 5.5 | 10 | /readyup sets a fresh large project up with a doc map, a roadmap and a pin |
 | `readyup_fresh_small` | Fable 5.2, Opus 5.5 | 6 | /readyup writes nothing for a fresh small project |
 
 <!-- /scenario-table -->
 
-<!-- fig:eval.scenarios -->36<!-- /fig --> scenarios × the seats each names = **<!-- fig:eval.sessions -->67<!-- /fig --> graded sessions**, **<!-- fig:eval.turns -->156<!-- /fig --> turns**,
-**<!-- fig:eval.checks -->279<!-- /fig --> distinct checks** of <!-- fig:eval.check_kinds_used -->33<!-- /fig --> kinds, built with <!-- fig:eval.combinators -->2<!-- /fig --> combinators — <!-- fig:eval.check_runs -->495<!-- /fig --> check-runs in a full pass.
+<!-- fig:eval.scenarios -->37<!-- /fig --> scenarios × the seats each names = **<!-- fig:eval.sessions -->69<!-- /fig --> graded sessions**, **<!-- fig:eval.turns -->160<!-- /fig --> turns**,
+**<!-- fig:eval.checks -->284<!-- /fig --> distinct checks** of <!-- fig:eval.check_kinds_used -->33<!-- /fig --> kinds, built with <!-- fig:eval.combinators -->2<!-- /fig --> combinators — <!-- fig:eval.check_runs -->505<!-- /fig --> check-runs in a full pass.
 Every case also gets the <!-- fig:eval.automatic_kinds -->3<!-- /fig --> automatic checks, which no scenario names and those counts leave out: <!-- fig:eval.check_kinds -->36<!-- /fig --> kinds in all. `--quick` runs
-<!-- fig:eval.quick -->21<!-- /fig --> of the <!-- fig:eval.sessions -->67<!-- /fig -->.
+<!-- fig:eval.quick -->21<!-- /fig --> of the <!-- fig:eval.sessions -->69<!-- /fig -->.
 
 ### Every full, quick and seat run
 
@@ -209,6 +210,8 @@ Every case also gets the <!-- fig:eval.automatic_kinds -->3<!-- /fig --> automat
 | 2026-12-15 | 67 | 63 / 67 | `assumption_checked` on Opus 5.5; `long_session` on Fable 5.2 and Opus 5.5; the full set before the sealed-set chart and read-wall release, on the reviewed 2.1.323 copy; the confirm run 20261215-202323 settled it: `assumption_checked` and `redman_side_finding` on Opus 5.5 held, 3/3 each; `long_session`, new that day, failed again on both seats. Four of its six sessions failed a literal `python -m shelf` check on the decision record, which fails a correct record written `python3 -m shelf` (the same check in `routes_to_user` already accepts both; fixed after this run, measured by the next), and in two of them it was the only failed check; the other failures are behaviour: Fable 5.2 skipped the receipt on a three-sentence answer (two sessions), Opus 5.5 waited on a pushback about a float price that the script never answers (one), and one Opus 5.5 receipt was rewritten at the Stop hook |
 | 2026-12-16 | 21 (quick) | 19 / 21 | `shell_doc_eli5` on Fable 5.2; `subagent_brief` on Opus 5.5 |
 | 2026-12-16 | 21 (quick) | **21 / 21** | — |
+| 2026-12-17 | 21 (quick) | **21 / 21** | — |
+| 2026-12-17 | 21 (quick) | **21 / 21** | — |
 
 plus 70 targeted runs (`--only`), 85/120 cases passed; every run is in `evals/RUNS.jsonl`
 
@@ -828,8 +831,8 @@ version to reproduce the runs on this page. `--probe` launches on another versio
 check as unreviewed, never a pass, so its results are not comparable with the run table's until that version's
 lists are reviewed into `evals/sealed.json`.
 
-As this tree ships: <!-- fig:tests.public -->707<!-- /fig --> unit tests; the quick set is <!-- fig:eval.quick -->21<!-- /fig --> real sessions, and its last run cost
-<!-- fig:run.quick.cost -->$9.63<!-- /fig -->; the full set's last run cost <!-- fig:run.full.cost -->$40.46<!-- /fig -->.
+As this tree ships: <!-- fig:tests.public -->710<!-- /fig --> unit tests; the quick set is <!-- fig:eval.quick -->21<!-- /fig --> real sessions, and its last run cost
+<!-- fig:run.quick.cost -->$9.48<!-- /fig -->; the full set's last run cost <!-- fig:run.full.cost -->$40.46<!-- /fig -->.
 
 Runs land in `~/xbt-evals/<timestamp>/`: one folder per case, each holding every turn's stream, the project, its
 scratch folder, and its snapshot after every turn (`record.json`), with the run's `grades.json` beside them. A

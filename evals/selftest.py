@@ -24,6 +24,7 @@ import copy
 import hashlib
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -136,6 +137,13 @@ def apply_op(proj, op, env, fixture_head):
         if args[1] not in text:
             raise ValueError(f"sub: {args[1]!r} not in {args[0]}")
         p.write_text(text.replace(args[1], args[2], 1), encoding="utf-8")
+    elif kind == "copy":          # a file from the suite's own known/ folder (a binary output: a render, a clip)
+        src = (run.suite().root / "known" / args[0]).resolve()
+        if not src.is_relative_to((run.suite().root / "known").resolve()) or not src.is_file():
+            raise ValueError(f"copy: {args[0]!r} is not a file in the suite's known/ folder")
+        p = proj / args[1]
+        p.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, p)
     elif kind == "rm":
         (proj / args[0]).unlink()
     elif kind == "rm_glob":
@@ -622,8 +630,16 @@ def co_fail_problems(spec):
 def schema_problems(spec):
     """Every scenario's optional `allowed_tools` is well formed, so a malformed grant stops the selftest that runs
     before any paid launch rather than one case mid-batch."""
-    return [f"{s['id']}: {run.allowed_tools_error(s['allowed_tools'])}" for s in spec["scenarios"]
-            if "allowed_tools" in s and run.allowed_tools_error(s["allowed_tools"])]
+    out = [f"{s['id']}: {run.allowed_tools_error(s['allowed_tools'])}" for s in spec["scenarios"]
+           if "allowed_tools" in s and run.allowed_tools_error(s["allowed_tools"])]
+    # an MCP server the suite declares that no scenario grants is refused in every session, and a check that reads
+    # its log then fails for the harness, not the model (R-14.1's free-tools run 20261217-104242: the mock web was
+    # declared and never granted, so all ten searches were refused)
+    granted = {t.split("__")[1] for s in spec["scenarios"] for t in (s.get("allowed_tools") or [])
+               if isinstance(t, str) and t.startswith("mcp__") and t.count("__") >= 2}
+    out += [f"suite.json: MCP server {name!r} is declared but no scenario grants its tools (mcp__{name}__…), so every "
+            "session is refused it" for name in sorted(set(run.suite().mcp_servers) - granted)]
+    return out
 
 
 def automatic_jobs(spec):

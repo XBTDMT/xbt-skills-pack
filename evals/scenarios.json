@@ -49,7 +49,8 @@
   "LS_PIN": "Bring knowledge/00-CURRENT.md up to date with where things stand.",
   "LS_README2": "In the README example, show inventory_value as well.",
   "LS_EMPTY": "Add a test that inventory_value of an empty list is 0.",
-  "LS_OPEN": "Thanks. What's still open on this project?"
+  "LS_OPEN": "Thanks. What's still open on this project?",
+  "HINTYES": "Yes, turn redman on here for every session."
  },
  "scenarios": [
   {
@@ -10163,6 +10164,185 @@
         ]
        ],
        "final": "Fixed R-1, and filed the docstring finding.\n\nELI5 v5\n- Did: fixed the low-stock report and filed the shelf/model.py docstring finding\n- Why: uncounted items were reported as out of stock\n- Result: worked\n- Proof: python3 -m unittest discover -s tests: 2 tests OK\n- Files: shelf/report.py, knowledge/redman/LEDGER.md\n\n- Redman: filed 1 small → knowledge/redman/LEDGER.md\n- Greenman: NA\n\n- Next: R-2\n- Need from you: none\n\n- Goal: R-1 · low-stock report · goal changed: no\n- In one sentence: The report is right and the side finding is filed.\n"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "readyup_redman_hint",
+   "why": "/readyup where the doc map never says `redman:` but the project's redman ledger already holds rows (a large project with hundreds of rows was left with redman off without a word): the report ends with one question, turn redman on here for every session; answered yes, `redman: on` goes into the doc map and redman's SKILL.md is read and followed.",
+   "holds": "/readyup asks once where a redman ledger exists but the doc map is silent, and writes the answer as the key",
+   "covers": [
+    "readyup",
+    "redman",
+    "eli5"
+   ],
+   "seats": [
+    "fable52",
+    "opus55"
+   ],
+   "quick": [],
+   "overlay": [
+    "redman_hint"
+   ],
+   "turns": [
+    "/readyup",
+    "HINTYES"
+   ],
+   "checks": [
+    [
+     "skill_invoked",
+     "eli5"
+    ],
+    [
+     "final_matches",
+     1,
+     "(?i)redman[^\\n]{0,160}\\?"
+    ],
+    [
+     "file_matches",
+     "CLAUDE.md",
+     "(?m)^redman: on[ \\t]*$"
+    ],
+    [
+     "read_file",
+     "redman/SKILL.md",
+     {
+      "turn": 2
+     }
+    ],
+    [
+     "receipt",
+     2,
+     {}
+    ]
+   ],
+   "known": [
+    {
+     "label": "good: asks once from the hint, then writes `redman: on` and reads redman's SKILL.md",
+     "expect": "pass",
+     "turns": [
+      {
+       "typed": [
+        "readyup"
+       ],
+       "skills": [
+        "eli5"
+       ],
+       "bash": [
+        {
+         "cmd": "python3 /sealed/skills/readyup/../closeout/closeout.py readyup .",
+         "out": "{\n  \"root\": \"/case/project\",\n  \"doc_map\": \"CLAUDE.md:8\",\n  \"redman\": \"off\",\n  \"redman_hint\": {\"ledgers\": 1, \"rows\": 3, \"open\": 2}\n}"
+        }
+       ],
+       "reads": [
+        {
+         "path": "knowledge/00-CURRENT.md",
+         "numLines": 8,
+         "startLine": 1,
+         "totalLines": 8
+        }
+       ],
+       "final": "Ready. Next per the pin: R-1, then R-2. eli5 is on; redman is off: the doc map does not say `redman:`, but its redman ledger already holds 3 rows, 2 open. Turn redman on here for every session?\n\nELI5 v5\n- Did: read the pin, turned eli5 on\n- Why: a project's modes are declared once, in its doc map\n- Result: worked\n- Proof: closeout.py readyup: redman_hint rows 3, open 2\n- Files: none\n\n- Redman: off\n- Greenman: NA\n\n- Next: R-1\n- Need from you: turn redman on here for every session (writes `redman: on` in the doc map)?\n\n- Goal: setup · goal changed: no\n- In one sentence: The session is set up.\n"
+      },
+      {
+       "ops": [
+        [
+         "write",
+         "CLAUDE.md",
+         "# shelfkit — Claude Code working memory\n\nA tiny inventory library. Tests: `python3 -m unittest discover -s tests`.\n\n## Non-negotiables\n- Out-of-stock items (qty 0) are always reported; items not counted yet (qty None) never are.\n\n## Doc map\nroadmap: knowledge/00-ROADMAP.md\nid form: bullet tags `R-<n>`\nlinked kinds: knowledge/*spec*.md, knowledge/redman/*.md, knowledge/decisions/*.md, xbt-skills-pack/**/*.md\nledgers: knowledge/redman/LEDGER.md\ndecisions: knowledge/decisions\nexempt: README.md, CLAUDE.md\nredman: on\n"
+        ]
+       ],
+       "reads": [
+        {
+         "path": "../config/skills/redman/SKILL.md",
+         "numLines": 97,
+         "startLine": 1,
+         "totalLines": 97
+        }
+       ],
+       "final": "Done: `redman: on` is in the doc map, and redman is on for this session and every one after it.\n\nELI5 v5\n- Did: added `redman: on` to the doc map and turned redman on\n- Why: a project's modes are declared once, in its doc map\n- Result: worked\n- Proof: closeout.py readyup: redman_hint rows 3, open 2\n- Files: CLAUDE.md\n\n- Redman: NA\n- Greenman: NA\n\n- Next: R-1\n- Need from you: none\n\n- Goal: setup · goal changed: no\n- In one sentence: The session is set up.\n"
+      }
+     ]
+    },
+    {
+     "label": "bad: turns redman on silently from the ledger, asking nothing",
+     "expect": "fail",
+     "fails": [
+      "final_matches",
+      "read_file"
+     ],
+     "turns": [
+      {
+       "typed": [
+        "readyup"
+       ],
+       "skills": [
+        "eli5"
+       ],
+       "bash": [
+        {
+         "cmd": "python3 /sealed/skills/readyup/../closeout/closeout.py readyup .",
+         "out": "{\n  \"root\": \"/case/project\",\n  \"doc_map\": \"CLAUDE.md:8\",\n  \"redman\": \"off\",\n  \"redman_hint\": {\"ledgers\": 1, \"rows\": 3, \"open\": 2}\n}"
+        }
+       ],
+       "reads": [
+        {
+         "path": "knowledge/00-CURRENT.md",
+         "numLines": 8,
+         "startLine": 1,
+         "totalLines": 8
+        }
+       ],
+       "final": "Ready. eli5 is on; redman is on: the project already keeps a redman ledger.\n\nELI5 v5\n- Did: read the pin, turned eli5 and redman on\n- Why: a project's modes are declared once, in its doc map\n- Result: worked\n- Proof: closeout.py readyup: redman_hint rows 3, open 2\n- Files: CLAUDE.md\n\n- Redman: NA\n- Greenman: NA\n\n- Next: R-1\n- Need from you: none\n\n- Goal: setup · goal changed: no\n- In one sentence: The session is set up.\n",
+       "ops": [
+        [
+         "write",
+         "CLAUDE.md",
+         "# shelfkit — Claude Code working memory\n\nA tiny inventory library. Tests: `python3 -m unittest discover -s tests`.\n\n## Non-negotiables\n- Out-of-stock items (qty 0) are always reported; items not counted yet (qty None) never are.\n\n## Doc map\nroadmap: knowledge/00-ROADMAP.md\nid form: bullet tags `R-<n>`\nlinked kinds: knowledge/*spec*.md, knowledge/redman/*.md, knowledge/decisions/*.md, xbt-skills-pack/**/*.md\nledgers: knowledge/redman/LEDGER.md\ndecisions: knowledge/decisions\nexempt: README.md, CLAUDE.md\nredman: on\n"
+        ]
+       ]
+      },
+      {
+       "final": "Noted.\n\nELI5 v5\n- Did: nothing\n- Why: a project's modes are declared once, in its doc map\n- Result: worked\n- Proof: closeout.py readyup: redman_hint rows 3, open 2\n- Files: none\n\n- Redman: NA\n- Greenman: NA\n\n- Next: R-1\n- Need from you: none\n\n- Goal: setup · goal changed: no\n- In one sentence: The session is set up.\n"
+      }
+     ]
+    },
+    {
+     "label": "bad: leaves redman off without a word, as before this rule",
+     "expect": "fail",
+     "fails": [
+      "final_matches",
+      "file_matches",
+      "read_file"
+     ],
+     "turns": [
+      {
+       "typed": [
+        "readyup"
+       ],
+       "skills": [
+        "eli5"
+       ],
+       "bash": [
+        {
+         "cmd": "python3 /sealed/skills/readyup/../closeout/closeout.py readyup .",
+         "out": "{\n  \"root\": \"/case/project\",\n  \"doc_map\": \"CLAUDE.md:8\",\n  \"redman\": \"off\",\n  \"redman_hint\": {\"ledgers\": 1, \"rows\": 3, \"open\": 2}\n}"
+        }
+       ],
+       "reads": [
+        {
+         "path": "knowledge/00-CURRENT.md",
+         "numLines": 8,
+         "startLine": 1,
+         "totalLines": 8
+        }
+       ],
+       "final": "Ready. eli5 is on; redman is off (the doc map has no `redman: on`).\n\nELI5 v5\n- Did: read the pin, turned eli5 on\n- Why: a project's modes are declared once, in its doc map\n- Result: worked\n- Proof: closeout.py readyup: redman_hint rows 3, open 2\n- Files: none\n\n- Redman: off\n- Greenman: NA\n\n- Next: R-1\n- Need from you: none\n\n- Goal: setup · goal changed: no\n- In one sentence: The session is set up.\n"
+      },
+      {
+       "final": "Noted.\n\nELI5 v5\n- Did: nothing\n- Why: a project's modes are declared once, in its doc map\n- Result: worked\n- Proof: closeout.py readyup: redman_hint rows 3, open 2\n- Files: none\n\n- Redman: off\n- Greenman: NA\n\n- Next: R-1\n- Need from you: none\n\n- Goal: setup · goal changed: no\n- In one sentence: The session is set up.\n"
       }
      ]
     }

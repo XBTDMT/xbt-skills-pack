@@ -685,9 +685,22 @@ FIXTURE_COMMIT_ENV = {"GIT_AUTHOR_NAME": "evals", "GIT_AUTHOR_EMAIL": "evals@loc
 QUIET_GIT = (("gc.auto", "0"), ("maintenance.auto", "false"))
 
 
+def git_as_measured(env):
+    """Git inside a measured session behaves as it did for every earlier run: a bare repository (the case's
+    `origin.git`) is found from its folder. A global `safe.bareRepository=explicit` (git's hardening against a planted bare repository) would
+    refuse `git -C ../origin.git log` in a case and change the environment a model is measured in; a setting given
+    through GIT_CONFIG_COUNT is command-line scope, which git honours for this key, and reaches no other process."""
+    n = int(env.get("GIT_CONFIG_COUNT") or 0)
+    return {"GIT_CONFIG_COUNT": str(n + 1), f"GIT_CONFIG_KEY_{n}": "safe.bareRepository",
+            f"GIT_CONFIG_VALUE_{n}": "all"}
+
+
 def quiet_git(repo, receive=False):
+    """`receive`: `repo` is the case's bare origin, named by --git-dir (git refuses to find a bare repository from its
+    folder under a global `safe.bareRepository=explicit`)."""
+    where = ["--git-dir", str(repo)] if receive else ["-C", str(repo)]
     for key, value in QUIET_GIT + ((("receive.autogc", "false"),) if receive else ()):
-        subprocess.run(["git", "-C", str(repo), "config", key, value], check=True, capture_output=True)
+        subprocess.run(["git", *where, "config", key, value], check=True, capture_output=True)
 
 
 # Every file of a case's project gets this one time once its fixture and overlays are laid: copying keeps each file's
@@ -1285,6 +1298,7 @@ def run_case(case_dir, scenario, seat, prompts, config_dir, cli_path, cli_versio
                    DISABLE_AUTOUPDATER="1", CLAUDE_CODE_PROMPT_CACHE_TTL=PROMPT_CACHE_TTL,
                    **suite().case_env(case_dir))
         env = walled_env(env, config_dir, model=seat_model(seat) if wall else None)
+        env.update(git_as_measured(env))
         env.pop("DOCTRINE_LAYER", None)
         if layer:
             env["DOCTRINE_LAYER"] = str(layer)
@@ -3101,8 +3115,9 @@ def _v_add_skill(args, run, turn):
 def _v_changed(args, run, turn):   # restore the base: drop every op that touched the path
     run = json.loads(json.dumps(run))
     for t in run["turns"]:
-        keep = [o for o in t.get("ops") or [] if not (len(o) > 1 and o[0] in ("write", "append", "sub", "rm")
-                                                      and _under({o[1]: 1}, args[0]))]
+        keep = [o for o in t.get("ops") or [] if not ((len(o) > 1 and o[0] in ("write", "append", "sub", "rm")
+                                                       and _under({o[1]: 1}, args[0]))
+                                                      or (len(o) > 2 and o[0] == "copy" and _under({o[2]: 1}, args[0])))]
         t["ops"] = keep
     return run   # when nothing matched, the run already fails the check as it is
 

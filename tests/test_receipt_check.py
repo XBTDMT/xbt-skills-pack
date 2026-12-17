@@ -69,6 +69,13 @@ def skill_load(folder):
         {"type": "text", "text": f"{PREFIX}{folder}\n\n# /x\n"}]}}
 
 
+def quiet_machine(test):
+    """A test that measures wall-clock time: tools/suite.py's split runs it after the other parts, with nothing else of
+    the suite running beside it (G-159), as the serial run always did."""
+    test.quiet_machine = True
+    return test
+
+
 class Fixture(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -560,6 +567,7 @@ class BranchIds(Fixture):
         self.assertEqual(closeout.branch_decision_ids(self.proj), set())
         self.assertEqual(closeout.resolved_decision_ids(self.proj, ["G-1", "G-5"]), {"G-1"})
 
+    @quiet_machine
     def test_many_worktrees_and_branches_well_inside_the_budget(self):
         """Nine worktrees and 25 branches, each at its own commit: the first lookup (no cache) is well inside the Stop
         hook's 10 s timeout."""
