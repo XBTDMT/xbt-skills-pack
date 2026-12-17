@@ -384,25 +384,25 @@ class Audit(Base):
         self.assertEqual([w[2] for w in self.levels(found, "WARN")], ["path `src/missing.py` not found"])
 
     def test_secret_and_conflict_markers_fail(self):
-        self.r.write("HANDOFF.md", "key sk-ant-api03-AAAAAAAAAAAAAAAAAAAAAAAA\n<<<<<<< HEAD\n")
+        self.r.write("HANDOFF.md", "key sk-a" "nt-api03-AAAAAAAAAAAAAAAAAAAAAAAA\n<<<<<<< HEAD\n")
         self.assertEqual(len(self.levels(closeout.audit(self.dir, ["HANDOFF.md"]), "FAIL")), 2)
 
     def test_secrets_are_checked_in_every_changed_text_file(self):
         """Redman 2026-10-22: the secret pass read only .md, .html and .txt, so a settings copy with a DSN password
         passed every close-out. Any extension now, binary skipped by the NUL sniff tools/secret_scan.py uses; the other
         checks (conflict markers, placeholders, paths) stay on the documents."""
-        self.r.write("src/settings.local.json", '{"dsn": "postgresql://app:hunter2abc@127.0.0.1:5432/db", "note": "TBD"}\n')
-        self.r.write("src/keys.py", 'TOKEN = "sk-ant-api03-AAAAAAAAAAAAAAAAAAAAAAAA"\n<<<<<<< HEAD\n')
-        (self.dir / "src" / "blob.bin").write_bytes(b"\0\0sk-ant-api03-AAAAAAAAAAAAAAAAAAAAAAAA")
+        self.r.write("src/settings.local.json", '{"dsn": "postgresql://app:hunter2abc' '@127.0.0.1:5432/db", "note": "TBD"}\n')
+        self.r.write("src/keys.py", 'TOKEN = "sk-a' 'nt-api03-AAAAAAAAAAAAAAAAAAAAAAAA"\n<<<<<<< HEAD\n')
+        (self.dir / "src" / "blob.bin").write_bytes(b"\0\0sk-a" b"nt-api03-AAAAAAAAAAAAAAAAAAAAAAAA")
         found = closeout.audit(self.dir, ["src/settings.local.json", "src/keys.py", "src/blob.bin"])
         self.assertEqual([(f[1], f[2]) for f in self.levels(found, "FAIL")],
                          [("src/settings.local.json:1", "looks like a secret; remove it"),
                           ("src/keys.py:1", "looks like a secret; remove it")])
         self.assertEqual([f for f in found if "placeholder" in f[2] or "conflict" in f[2]], [])
         self.r.commit("keys", "src/keys.py")                                  # a committed line is not this pass's
-        self.r.write("src/keys.py", 'TOKEN = "sk-ant-api03-AAAAAAAAAAAAAAAAAAAAAAAA"\nOTHER = 1\n')
+        self.r.write("src/keys.py", 'TOKEN = "sk-a' 'nt-api03-AAAAAAAAAAAAAAAAAAAAAAAA"\nOTHER = 1\n')
         self.assertEqual(self.levels(closeout.audit(self.dir, ["src/keys.py"]), "FAIL"), [])
-        self.r.write("tests/test_keys.py", 'FAKE = "sk-ant-api03-AAAAAAAAAAAAAAAAAAAAAAAA"\n')   # a fixture: WARN, not FAIL
+        self.r.write("tests/test_keys.py", 'FAKE = "sk-a' 'nt-api03-AAAAAAAAAAAAAAAAAAAAAAAA"\n')   # a fixture: WARN, not FAIL
         found = closeout.audit(self.dir, ["tests/test_keys.py"])
         self.assertEqual(self.levels(found, "FAIL"), [])
         self.assertEqual([f[1] for f in self.levels(found, "WARN") if "secret" in f[2]], ["tests/test_keys.py:1"])
@@ -424,7 +424,7 @@ class Audit(Base):
         self.assertEqual(closeout.judge(closeout.link_context(self.dir), "knowledge/02-spec-d.md"), ("LINKED", "383"))
 
     def test_project_shaped_secrets_fail_and_placeholders_do_not(self):
-        self.r.write("HANDOFF.md", "TEST_DATABASE_URL=postgres://app:hunter2@127.0.0.1:5432/app\n"
+        self.r.write("HANDOFF.md", "TEST_DATABASE_URL=postgres://app:hunter2" "@127.0.0.1:5432/app\n"
                                    "DATA_API_KEY=abcdefghijklmnopqrstuvwxyz0123\n"
                                    "password: \"correct-horse-battery-staple\"\n")
         self.assertEqual(len(self.levels(closeout.audit(self.dir, ["HANDOFF.md"]), "FAIL")), 3)

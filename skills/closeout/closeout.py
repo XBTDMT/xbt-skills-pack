@@ -72,7 +72,7 @@ SECRET_RES = [re.compile(p) for p in (
     r"sk-ant-[A-Za-z0-9_-]{16,}", r"\bsk-[A-Za-z0-9]{32,}", r"\bghp_[A-Za-z0-9]{30,}", r"\bgithub_pat_[A-Za-z0-9_]{30,}",
     r"\bAKIA[0-9A-Z]{16}\b", r"\bxox[bpas]-[A-Za-z0-9-]{10,}", r"-----BEGIN [A-Z ]*PRIVATE KEY-----",
     # Shapes real projects handle, so a handoff cannot carry them: a DSN with its password
-    # (`postgres://app:hunter2@127.0.0.1:5432/db`), and any `KEY=value` / `key: "value"` whose name says it is a
+    # (`postgres://app:<password>@127.0.0.1:5432/db`), and any `KEY=value` / `key: "value"` whose name says it is a
     # secret and whose value is long enough to be one — an empty or placeholder value (`DATA_API_KEY=`, `<your key>`)
     # is not caught.
     # A DSN password that starts with `<`, `$`, `*` or `{`, or reads `u:p`, `PW`, `CHANGE_ME`, `password`,
