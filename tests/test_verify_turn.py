@@ -57,7 +57,32 @@ def result(t):
     return {"type": "user", "timestamp": t, "message": {"content": [{"type": "tool_result", "content": "ok"}]}}
 
 
+def failing(entry):
+    """A tool call whose result comes back as an error (a shell call that exited non-zero)."""
+    return dict(entry, _error=True)
+
+
+def with_results(entries):
+    """The entries with each tool call given an id and followed by its result, as a real transcript has them: ok, or
+    an error where the test marked the call `failing`; a call marked `_cut` gets no result (it was cut off)."""
+    out, n = [], 0
+    for e in entries:
+        e = dict(e)
+        err, cut = e.pop("_error", False), e.pop("_cut", False)
+        out.append(e)
+        for part in (e.get("message") or {}).get("content") or [] if isinstance((e.get("message") or {}).get("content"), list) else []:
+            if isinstance(part, dict) and part.get("type") == "tool_use":
+                n += 1
+                part.setdefault("id", f"toolu_{n}")
+                if not cut:
+                    out.append({"type": "user", "timestamp": e.get("timestamp"), "message": {"content": [
+                        {"type": "tool_result", "tool_use_id": part["id"], "content": "Exit code 1" if err else "ok",
+                         "is_error": bool(err)}]}})
+    return out
+
+
 def run(root, entries, active=False, sub=None):
+    entries, sub = with_results(entries), (with_results(sub) if sub else sub)
     tr = root / "session.jsonl"
     tr.write_text("\n".join(json.dumps(e) for e in entries) + "\n", encoding="utf-8")
     if sub:
@@ -81,7 +106,7 @@ class Hold(unittest.TestCase):
     def test_the_command_after_the_last_change_proves_it(self):
         root = project()
         self.assertIsNone(run(root, [prompt(), use("Edit", {"file_path": str(root / "src/api/a.py")}, "2026-11-29T10:01:00Z"),
-                                     use("Bash", {"command": "cd x && python3  -m pytest tests/api -q 2>&1 | tail -3"}, "2026-11-29T10:02:00Z"),
+                                     use("Bash", {"command": "cd x && python3  -m pytest tests/api -q > log 2>&1"}, "2026-11-29T10:02:00Z"),
                                      say("passed", "2026-11-29T10:03:00Z")]))
 
     def test_a_different_command_that_starts_the_same_way_does_not_prove_it(self):
@@ -94,7 +119,7 @@ class Hold(unittest.TestCase):
     def test_quotes_and_spacing_do_not_matter(self):
         root = project()
         self.assertIsNone(run(root, [prompt(), use("Edit", {"file_path": str(root / "src/api/a.py")}, "2026-11-29T10:01:00Z"),
-                                     use("Bash", {"command": "python3 -m pytest 'tests/api'  -q; echo done"}, "2026-11-29T10:02:00Z"),
+                                     use("Bash", {"command": "python3 -m pytest 'tests/api'  -q && echo done"}, "2026-11-29T10:02:00Z"),
                                      say("done", "2026-11-29T10:03:00Z")]))
 
     def test_the_program_through_a_path_still_counts(self):
@@ -117,8 +142,19 @@ class Hold(unittest.TestCase):
         turn = [prompt(), use("Edit", {"file_path": str(root / "src/api/a.py")}, "2026-11-29T10:01:00Z"), say("done", "2026-11-29T10:02:00Z")]
         closeout.verify_record(root, {"api": [time.time() - 3600, 0]})
         self.assertEqual(run(root, turn)["decision"], "block", "a run recorded before the change proves nothing")
-        closeout.verify_record(root, {"api": [time.time() + 1, 1]})
-        self.assertIsNone(run(root, turn), "a run after the change addresses it, passed or failed")
+        closeout.verify_record(root, {"api": [time.time() + 1, 0]})
+        self.assertEqual(verify_turn.unproved(DECL, [("write", str(root / "src/api/a.py"), time.time())], root, (),
+                                              closeout.verify_records(root)), [], "a run that passed proves it")
+
+    def test_a_recorded_run_that_failed_or_timed_out_does_not_prove_it(self):
+        root = project()
+        (root / "src" / "api").mkdir(parents=True)
+        (root / "src" / "api" / "a.py").write_text("x = 1\n")
+        changed = [("write", str(root / "src/api/a.py"), time.time())]
+        for code in (1, None, False, "0", 2):
+            closeout.verify_record(root, {"api": [time.time() + 1, code]})
+            self.assertEqual([tg["name"] for tg, _ in verify_turn.unproved(DECL, changed, root, (), closeout.verify_records(root))],
+                             ["api"], f"exit {code!r} is not a pass")
 
     def test_check_proves_lets_the_check_prove_a_target(self):
         decl = {"check": "python3 -m unittest discover -s tests", "targets": [
@@ -126,7 +162,7 @@ class Hold(unittest.TestCase):
             {"name": "web", "paths": ["web/**"], "command": "npm run build", "tier": "quick"}]}
         root = project(decl)
         turn = lambda path: [prompt(), use("Edit", {"file_path": str(root / path)}, "2026-11-29T10:01:00Z"),
-                             use("Bash", {"command": "python3 -m unittest discover -s tests 2>&1 | tail -1"}, "2026-11-29T10:02:00Z"),
+                             use("Bash", {"command": "python3 -m unittest discover -s tests 2>&1"}, "2026-11-29T10:02:00Z"),
                              say("done", "2026-11-29T10:03:00Z")]
         self.assertIsNone(run(root, turn("src/api/a.py")))
         self.assertEqual(run(root, turn("web/a.ts"))["decision"], "block")
@@ -151,10 +187,14 @@ class Hold(unittest.TestCase):
                                      use("Bash", {"command": "cat src/api/s.py"}, "2099-01-01T00:01:00Z"),
                                      say("done", "2099-01-01T00:02:00Z")]))
 
-    def test_a_proof_named_in_one_sentence_answers_it(self):
+    def test_a_sentence_saying_it_passed_proves_nothing(self):
         root = project()
-        self.assertIsNone(run(root, [prompt(), use("Edit", {"file_path": str(root / "src/api/a.py")}, "2026-11-29T10:01:00Z"),
-                                     say("I changed the handler. The full suite covered api and passed.", "2026-11-29T10:02:00Z")]))
+        for claim in ("I changed the handler. The full suite covered api and passed.", "`api` passed.",
+                      "The api tests ran green, all ok and verified."):
+            root = project()
+            out = run(root, [prompt(), use("Edit", {"file_path": str(root / "src/api/a.py")}, "2026-11-29T10:01:00Z"),
+                                  say(claim, "2026-11-29T10:02:00Z")])
+            self.assertEqual(out["decision"], "block", claim)
 
     def test_the_name_and_a_proof_word_in_different_sentences_do_not(self):
         root = project()
@@ -201,7 +241,7 @@ class Hold(unittest.TestCase):
     def test_an_answer_in_any_text_after_the_change_counts(self):
         root = project()
         self.assertIsNone(run(root, [prompt(), use("Edit", {"file_path": str(root / "src/api/a.py")}, "2026-11-29T10:01:00Z"),
-                                     say("The api tests passed after the edit.", "2026-11-29T10:02:00Z"),
+                                     say("The api tests cannot run here: they need the staging database.", "2026-11-29T10:02:00Z"),
                                      say("Anything else?", "2026-11-29T10:03:00Z")]))
 
     def test_narration_between_tool_calls_is_not_an_answer(self):
@@ -216,11 +256,11 @@ class Hold(unittest.TestCase):
         r = verify_turn.ran
         self.assertFalse(r("python3 -m pytest -q", "git commit -m 'x; python3 -m pytest -q'"))
         self.assertTrue(r("python3 -m pytest -q", "timeout 900 python3 -m pytest -q"))
-        self.assertTrue(r("python3 -m pytest -q", "PYTHONPATH=. env FOO=1 python3 -m pytest -q 2>&1 | tail -3"))
+        self.assertTrue(r("python3 -m pytest -q", "PYTHONPATH=. env FOO=1 python3 -m pytest -q 2>&1"))
         self.assertTrue(r('npm run build && npx playwright test "smoke"', "cd web && npm run build && npx playwright test smoke"))
         self.assertTrue(r("python3 -m pytest -q", "python3 - <<'EOF'\nprint('it\\'s')\nEOF\npython3 -m pytest -q"))
         self.assertFalse(r("python3 -m pytest -q", "python3 -m pytest -q -k one"))
-        self.assertTrue(r("python3 -m pytest -q", 'for py in python3 /usr/bin/python3; do "$py" -m pytest -q 2>&1 | tail -1; done'))
+        self.assertTrue(r("python3 -m pytest -q", 'for py in python3 /usr/bin/python3; do "$py" -m pytest -q 2>&1 || exit 1; done'))
         self.assertFalse(r("python3 -m pytest -q", "for py in node ruby; do $py -m pytest -q; done"))
 
     def test_a_change_after_the_run_needs_another_run(self):
@@ -288,6 +328,75 @@ class Hold(unittest.TestCase):
     def test_a_file_outside_the_project_is_not_its_change(self):
         root, other = project(), Path(tempfile.mkdtemp()).resolve()
         self.assertIsNone(run(root, [prompt(), use("Edit", {"file_path": str(other / "src/api/a.py")}, "2026-11-29T10:01:00Z")]))
+
+
+
+class ProofMeansPassed(unittest.TestCase):
+    """Proof means it passed: a failed run, a hidden exit or a claim had cleared the hold."""
+
+    def edit_then(self, *after):
+        root = project()
+        return run(root, [prompt(), use("Edit", {"file_path": str(root / "src/api/a.py")}, "2026-11-29T10:01:00Z"),
+                          *after, say("done", "2026-11-29T10:09:00Z")])
+
+    def test_a_shell_run_that_exited_non_zero_does_not_prove_it(self):
+        out = self.edit_then(failing(use("Bash", {"command": "python3 -m pytest tests/api -q"}, "2026-11-29T10:02:00Z")))
+        self.assertEqual(out["decision"], "block")
+        self.assertIn("not proof", out["reason"])
+
+    def test_a_shell_run_with_no_result_does_not_prove_it(self):
+        out = self.edit_then(dict(use("Bash", {"command": "python3 -m pytest tests/api -q"}, "2026-11-29T10:02:00Z"), _cut=True))
+        self.assertEqual(out["decision"], "block")
+
+    def test_a_passing_shell_run_proves_it(self):
+        self.assertIsNone(self.edit_then(use("Bash", {"command": "python3 -m pytest tests/api -q"}, "2026-11-29T10:02:00Z")))
+
+    def test_a_subagent_run_that_failed_does_not_prove_it(self):
+        root = project()
+        out = run(root, [prompt(), use("Edit", {"file_path": str(root / "src/api/a.py")}, "2026-11-29T10:01:00Z"),
+                         say("done", "2026-11-29T10:09:00Z")],
+                  sub=[failing(use("Bash", {"command": "python3 -m pytest tests/api -q"}, "2026-11-29T10:02:00Z"))])
+        self.assertEqual(out["decision"], "block")
+
+    def test_anything_that_can_hide_the_exit_does_not_count(self):
+        r, want = verify_turn.ran, "python3 -m pytest tests/api -q"
+        for cmd in ("python3 -m pytest tests/api -q || true",
+                    "python3 -m pytest tests/api -q | tail -3",
+                    "python3 -m pytest tests/api -q 2>&1 | tail -3",
+                    "python3 -m pytest tests/api -q; echo done",
+                    "python3 -m pytest tests/api -q; echo \"exit=$?\"",
+                    "python3 -m pytest tests/api -q\necho done",
+                    "python3 -m pytest tests/api -q &",
+                    "python3 -m pytest tests/api -q || exit 0",
+                    "python3 -m pytest tests/api -q && echo ok || true",
+                    "true || python3 -m pytest tests/api -q",
+                    "! python3 -m pytest tests/api -q",
+                    "if python3 -m pytest tests/api -q; then echo ok; fi",
+                    "if true; then python3 -m pytest tests/api -q; fi",
+                    "for py in python3 /usr/bin/python3; do $py -m pytest tests/api -q; done",
+                    "for py in python3 /usr/bin/python3; do $py -m pytest tests/api -q | tail -1 || exit 1; done"):
+            self.assertFalse(r(want, cmd), cmd)
+
+    def test_forms_that_keep_the_exit_count(self):
+        r, want = verify_turn.ran, "python3 -m pytest tests/api -q"
+        for cmd in ("python3 -m pytest tests/api -q",
+                    "cd web && python3 -m pytest tests/api -q",
+                    "python3 -m pytest tests/api -q > log 2>&1",
+                    "python3 -m pytest tests/api -q 2> err.txt",
+                    "python3 -m pytest tests/api -q && echo ok",
+                    "python3 -m pytest tests/api -q || exit 1",
+                    "echo start; python3 -m pytest tests/api -q",
+                    "timeout 600 python3 -m pytest tests/api -q",
+                    "for py in python3 /usr/bin/python3; do $py -m pytest tests/api -q || exit 1; done"):
+            self.assertTrue(r(want, cmd), cmd)
+
+    def test_only_a_reason_it_cannot_run_answers_the_hold(self):
+        a = verify_turn.answered
+        self.assertTrue(a("web", ["The web target cannot run here: node is not installed."]))
+        self.assertTrue(a("web", ["web needs a browser this Mac does not have."]))
+        for claim in ("web passed.", "web ran green.", "web is ok.", "web verified.", "web was covered by the suite.",
+                      "web failed once, then passed."):
+            self.assertFalse(a("web", [claim]), claim)
 
 
 if __name__ == "__main__":

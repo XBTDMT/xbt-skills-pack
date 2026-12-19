@@ -425,7 +425,7 @@ class Audit(Base):
 
     def test_project_shaped_secrets_fail_and_placeholders_do_not(self):
         self.r.write("HANDOFF.md", "TEST_DATABASE_URL=postgres://app:hunter2" "@127.0.0.1:5432/app\n"
-                                   "DATA_API_KEY=abcdefghijklmnopqrstuvwxyz0123\n"
+                                   "DATA_API_KEY=abcdefghijklmn" "opqrstuvwxyz0123\n"
                                    "password: \"correct-horse-" + "battery-staple\"\n")
         self.assertEqual(len(self.levels(closeout.audit(self.dir, ["HANDOFF.md"]), "FAIL")), 3)
         self.r.write("HANDOFF.md", "DATA_API_KEY=\nAPI_KEY=<your key>\npostgres://127.0.0.1:5432/app\n"

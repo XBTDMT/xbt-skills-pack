@@ -154,12 +154,14 @@ declaration, or each problem with exit 1, and, given changed paths, the targets 
 Three layers read it, so nobody has to remember to type anything. **At the end of a turn** (`verify_turn.py`, a Stop
 hook beside the end-of-turn check, registered with the next release): the turn is everything since the prompt the
 user last typed; a path a `quick` target covers that it changed (with a write tool, through a shell command that names
-the file and changed it at or after that command, or a shell deletion) is held unless the target was proved after
-the change: a run of `closeout.py verify … --run` recorded after it, the declared command run whole (read as shell
-words: a command inside a quoted string does not count, one behind `timeout`, `env` or an assignment does, an extra
-argument that narrows it does not), or `check` for a target with `check_proves`; or unless one sentence of a report
-(the session's last text before the user, a notification or another agent speaks) names the target and says what
-proved it or why it cannot run here. Each target is held at most once per typed prompt; `full` targets, paths no
+the file and changed it at or after that command, or a shell deletion) is held unless the target passed after
+the change: a run of `closeout.py verify … --run` recorded after it with exit 0, the declared command run whole in a
+shell call whose result was not an error (read as shell words: a command inside a quoted string does not count, one
+behind `timeout`, `env` or an assignment does, an extra argument that narrows it does not, and nothing may hide its
+exit: a pipe, `|| true`, a later command after `;` or on a later line, `&`, an unguarded loop, or an `if`, `||` or `!`
+before it; `&& …` after it and `|| exit 1` keep it), or `check` for a target with `check_proves`; or unless one
+sentence of a report (the session's last text before the user, a notification or another agent speaks) names the
+target and says why it cannot run here. A sentence saying it passed proves nothing. Each target is held at most once per typed prompt; `full` targets, paths no
 target covers and paths the doc map's `exempt:` names never hold. **At a commit** (the commit gate): a `quick` `check` runs when a staged path is one
 the targets cover (with no targets, when any staged path is not markdown), on the working tree, with every `GIT_`
 variable removed and a 600 s limit, after which it is ended with everything it started; a failure is reported and the commit continues, unless the doc map says

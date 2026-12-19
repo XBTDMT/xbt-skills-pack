@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The verify hold, the end-of-turn layer of `verify:` (LINKING § 3): a Stop hook that holds
-a turn once when it changed code a quick target covers and neither proved that target since the change nor said how
-it was proved or why it cannot run here.
+a turn once when it changed code a quick target covers and neither passed that target's proof since the change nor
+said why it cannot run here.
 
 The contract. The project is the git work tree of the session's cwd (outside git, the nearest folder holding
 CLAUDE.md). Its doc map's `verify:` names a declaration (`closeout.verify_declaration`); with none the hook is silent,
@@ -18,13 +18,17 @@ after its newest change (the run records each result in the doc-guardrails state
 its last change that ran the declared command whole: read as shell words, so a command inside a quoted string does
 not count; as a command of its own, after an operator or at the start, its program possibly named by a path and
 possibly behind `env`, `timeout`, `nice` or variable assignments, or a loop variable over it (`for py in python3
-/usr/bin/python3; do $py …`); followed by nothing, an operator or a redirection,
-so an added argument that narrows what ran does not count. A target whose `check_proves` is true is proved the same
+/usr/bin/python3; do $py … || exit 1; done`); followed by nothing, an operator or a redirection,
+so an added argument that narrows what ran does not count. Proof means it passed (a run that failed, or a claim,
+once cleared the hold): a recorded run counts only with exit 0; a shell call counts only
+when its result is not an error and nothing after the declared command can hide that command's exit (`| tail`,
+`|| true`, `; echo …`, a later line, an unguarded loop or `if`; `&& …` and `|| exit` keep it), and nothing before it
+can skip it (`||`, `!`, `if`, `then`, `else`). A target whose `check_proves` is true is proved the same
 way by the `check` command. It is answered when one sentence of a report after the change (the session's last text
 before the user, a notification or another agent speaks, or its last text; narration between tool calls is not one)
 names the target
-and says how it was proved or why it could not run (passed, ran, failed, covered, cannot, needs, …): the hold asks
-that proof be addressed, and the receipt's honesty rules govern what is claimed. Anything else is held, and each
+and says why it cannot run here (cannot, unable, needs, requires, refused, blocked, not available, no device …);
+a sentence saying it passed proves nothing. Anything else is held, and each
 target at most once per typed prompt (recorded in the state folder), however many times the turn ends; a
 continuation (`stop_hook_active`) is never held. `guardrails: off` silences it. It runs nothing and edits nothing in
 the project; stdlib only, Python 3.9+, and any failure of its own lets the turn end (one line on stderr)."""
@@ -44,8 +48,7 @@ import turn_check  # noqa: E402  (its `_epoch`, one reading of a transcript's ti
 
 WRITE_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 EXCUSE_RE = re.compile(r"(?i)\b(cannot|can.t|could ?n.t|could not|unable|needs?|requires?|refused|blocked|not available|"
-                       r"no (device|browser|simulator|network|account|credentials)|"
-                       r"pass(ed|es)?|ran|run|green|ok|fail(ed|s)?|covered|proved|verified)\b")
+                       r"no (device|browser|simulator|network|account|credentials|display|gpu|desktop))\b")
 SLACK_S = 2.0
 HOLDS_KEPT_S = 14 * 86400
 # A shell command's words that may name a file: split on whitespace, quotes, brackets and shell operators; a word
@@ -54,6 +57,10 @@ WORD_SPLIT = re.compile(r"[\s'\"`()\[\]{}<>|;&,=]+")
 FILE_WORD = re.compile(r"^[~\w./@+-]*(/[\w.@+-]+|\.[A-Za-z0-9]{1,8})$")
 DELETES = re.compile(r"(^|[\s;&|(])(rm|git\s+rm|mv)\s")
 OPERATORS = {"&&", "||", ";", "|", "&", "(", ")", "|&", ";;", "then", "do", "else", "{", "}", "!"}
+# Before the declared command, the words after which its exit is the call's exit when it fails (`a && cmd` fails the
+# call too; `a || cmd`, `! cmd`, `then cmd` may skip it or hide it).
+KEEPS_EXIT_BEFORE = {";", "&&", "|", "|&", "do"}
+REDIRECTS = {">", ">>", "<", ">&", "<&", "&>", "&>>", ">|", "<<<"}
 WRAPPERS = {"env", "command", "exec", "nice", "nohup", "time"}
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 
@@ -164,6 +171,14 @@ def turn_events(transcript):
                 continue
             turn += [e for e in _entries(f) if (e.get("timestamp") or "") >= t0]
     turn.sort(key=lambda e: e.get("timestamp") or "")
+    failed, answered_ids = set(), set()
+    for e in turn:
+        content = (e.get("message") or {}).get("content") if isinstance(e.get("message"), dict) else None
+        for p in content if isinstance(content, list) else []:
+            if isinstance(p, dict) and p.get("type") == "tool_result" and p.get("tool_use_id"):
+                answered_ids.add(p["tool_use_id"])
+                if p.get("is_error"):
+                    failed.add(p["tool_use_id"])
     events = []
     for e in turn:
         when = turn_check._epoch(e.get("timestamp")) or 0.0
@@ -174,7 +189,10 @@ def turn_events(transcript):
             elif name == "Bash" and isinstance(inp.get("command"), str):
                 deletes = bool(DELETES.search(inp["command"]))
                 events += [("named", (tok, deletes), when) for tok in named_files(inp["command"])]
-                events.append(("bash", inp["command"], when))
+                # A shell call proves only when its result came back and was not an error: an exit other than 0 is
+                # an error result, and a call with no result (cut off) proves nothing.
+                ok = use.get("id") in answered_ids and use.get("id") not in failed
+                events.append(("bash" if ok else "bash-unproved", inp["command"], when))
         if id(e) in reports:
             texts = [p.get("text") or "" for p in e["message"].get("content") or []
                      if isinstance(p, dict) and p.get("type") == "text"]
@@ -231,13 +249,15 @@ def ran(target_cmd, command):
     """True when `command` ran the declared command whole: as shell words, the declared words appear as a command of
     their own (at the start or after an operator; the program possibly named by a path, `/usr/bin/python3` for
     `python3`; possibly behind variable assignments, `env`, `timeout <limit>`, `nice` and the like), followed by
-    nothing, an operator or a redirection. Words inside a quoted string are one word, so a command quoted in a message
-    does not count; an extra argument after the command narrows what ran, so it does not count either."""
+    nothing, an operator or a redirection, with nothing before it that may skip it and nothing after it that may hide
+    its exit (`_exit_kept`). Words inside a quoted string are one word, so a command quoted in a message does not
+    count; an extra argument after the command narrows what ran, so it does not count either. Whether the call
+    succeeded is the caller's question: `turn_events` gives a call whose result was an error its own kind."""
     want, got = _lines(target_cmd)[:-1], _lines(command)
     if not want:
         return False
     for i in range(len(got)):
-        if i and got[i - 1] not in OPERATORS:
+        if i and got[i - 1] not in KEEPS_EXIT_BEFORE:
             continue
         j = i
         while j < len(got):
@@ -260,10 +280,52 @@ def ran(target_cmd, command):
             continue
         k = j + len(want)
         nxt = got[k] if k < len(got) else ";"
-        if nxt in OPERATORS or nxt.startswith((">", "<", "&>")) or (
-                nxt.isdigit() and k + 1 < len(got) and got[k + 1].startswith((">", "<"))):
+        if (nxt in OPERATORS or nxt.startswith((">", "<", "&>")) or (
+                nxt.isdigit() and k + 1 < len(got) and got[k + 1].startswith((">", "<")))) and \
+                _exit_kept(got[k:], in_loop=i > 0 and got[i - 1] == "do"):
             return True
     return False
+
+
+def _exit_kept(rest, in_loop):
+    """True when nothing in `rest`, the words after the declared command, can hide its exit: its redirections, then
+    optionally `|| exit` (a non-zero code or none), then (in a loop, only after that guard) `; done`, then only `&&`
+    chains and the line ends `_lines` adds. A pipe, `||` anything else, `&`, a later command after `;`, or `fi` hides
+    it."""
+    i = 0
+    while i < len(rest):   # redirections, as `_lines` splits them: `2>&1` is `2`, `>&`, `1`; `> log` is `>`, `log`
+        if rest[i].isdigit() and i + 1 < len(rest) and rest[i + 1] in REDIRECTS:
+            i += 1
+        if rest[i] in REDIRECTS and i + 1 < len(rest) and rest[i + 1] not in OPERATORS:
+            i += 2
+            continue
+        break
+    guarded = False
+    if rest[i:i + 2] == ["||", "exit"]:
+        code = rest[i + 2] if i + 2 < len(rest) else ";"
+        if code.isdigit():
+            if int(code) == 0:
+                return False
+            i += 3
+        else:
+            i += 2
+        guarded = True
+    if in_loop:
+        if not guarded:
+            return False
+        while i < len(rest) and rest[i] == ";":
+            i += 1
+        if i >= len(rest) or rest[i] != "done":
+            return False
+        i += 1
+    tail = rest[i:]
+    while tail and tail[-1] == ";":
+        tail = tail[:-1]
+    if not tail:
+        return True
+    if tail[0] != "&&":
+        return False
+    return not any(w in ("||", "|", "|&", "&", ";") for w in tail)   # a `;` inside is a later command
 
 
 def _loop_values(words, at, word):
@@ -283,8 +345,8 @@ def _loop_values(words, at, word):
 
 
 def answered(name, texts):
-    """True when one sentence of the session's text names the target and says how it was proved or why it could not
-    run."""
+    """True when one sentence of the session's text names the target and says why it cannot run here; a sentence
+    saying it passed proves nothing."""
     named = re.compile(r"(?<![\w-])" + re.escape(name) + r"(?![\w-])", re.I)
     return any(named.search(s) and EXCUSE_RE.search(s)
                for text in texts for s in re.split(r"(?<=[.!?])\s+|\n+", text))
@@ -312,8 +374,9 @@ def unproved(decl, events, root, exempt=(), records=None):
             continue
         cmds = [tg["command"]] + ([decl["check"]] if tg.get("check_proves") and decl.get("check") else [])
         names = [tg["name"]] + (["check"] if len(cmds) > 1 else [])
-        if any(isinstance(records.get(n), list) and records[n] and isinstance(records[n][0], (int, float))
-               and records[n][0] >= changed_at - SLACK_S for n in names):
+        if any(isinstance(records.get(n), list) and len(records[n]) > 1 and isinstance(records[n][0], (int, float))
+               and records[n][0] >= changed_at - SLACK_S and records[n][1] == 0 and records[n][1] is not False
+               for n in names):
             continue
         after = events[last + 1:]
         if any(kind == "bash" and any(ran(c, value) for c in cmds) for kind, value, _ in after):
@@ -386,10 +449,10 @@ def check(payload):
         lines.append(f"- `{tg['name']}` covers {shown}: `{tg['command']}`{needs}")
     runner = f"python3 {HERE.parent / 'closeout' / 'closeout.py'} verify {root} --run --changed " + " ".join(
         sorted({p for _, ps in missing for p in ps}))
-    reason = ("verify: this turn changed code a quick target covers, and its proof has not run since the change "
+    reason = ("verify: this turn changed code a quick target covers, and its proof has not passed since the change "
               f"({rel}):\n" + "\n".join(lines) + f"\nRun `{runner}` (it runs and records them) and report what it "
-              "showed; or, in your message, name the target and say what already proved it or why it cannot run "
-              "here. This is asked once per prompt.")
+              "showed; a run that failed, or whose exit a pipe, `|| true` or a later command hid, is not proof. If it "
+              "cannot run here, name the target in your message and say why. This is asked once per prompt.")
     return json.dumps({"decision": "block", "reason": reason})
 
 
